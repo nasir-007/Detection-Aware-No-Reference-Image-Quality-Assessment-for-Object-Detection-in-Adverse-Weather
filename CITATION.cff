@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper below."
+title: "Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving"
+authors:
+  - family-names: Uddin
+    given-names: Md. Nasir
+  - family-names: Shamrat
+    given-names: F M Javed Mehedi
+  - family-names: Ghazawi
+    given-names: Rayed
+  - family-names: Khairo
+    given-names: Mazen Omar
+  - family-names: Zhou
+    given-names: Xujuan
+preferred-citation:
+  type: article
+  title: "Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving"
+  journal: "IEEE Access"
+  authors:
+    - family-names: Uddin
+      given-names: Md. Nasir
+    - family-names: Shamrat
+      given-names: F M Javed Mehedi
+    - family-names: Ghazawi
+      given-names: Rayed
+    - family-names: Khairo
+      given-names: Mazen Omar
+    - family-names: Zhou
+      given-names: Xujuan
+  # TODO: add year, volume, pages and doi once confirmed

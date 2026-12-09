@@ -1,20 +1,45 @@
-# Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse Weather Driving
+# Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving
 
-Code for the IEEE Access paper (manuscript ID Access-2026-56294). Citation/DOI: _TODO_.
+Official code for the paper published in *IEEE Access*.
 
-## Repository layout
-| Path | Paper section |
-|---|---|
-| `src/dataset/` | §III benchmark construction (1,980 images, 4 conditions × 4 zones) |
-| `src/features/` | §IV-A/B 11 base + 5 composite NR features |
-| `src/degradation/` | §IV-C/D progressive degradation, YOLOv11n failure labels |
-| `src/models/` | §IV-E Random Forest risk model |
-| `src/baselines/` | BRISQUE / NIQE (pyiqa) |
-| `src/evaluation/` | GroupKFold, LOWO, metrics, threshold calibration |
-| `experiments/` | one entry per result in §VI |
-| `figures/` | figure regeneration |
-| `notebooks/kaggle_original/` | original Kaggle notebooks (provenance) |
-| `paper/latex/` | final accepted LaTeX source |
-| `paper/history/` | earlier versions (initial submission, R1 revision) |
+> Md. Nasir Uddin, F M Javed Mehedi Shamrat, Rayed Ghazawi, Mazen Omar Khairo, Xujuan Zhou.
+> DOI: _TODO_
 
-Status: code upload in progress.
+## Overview
+A detection-aware NR-IQA framework that predicts object-detector failure from a single image,
+before the detector runs. Sixteen interpretable descriptors (11 base + 5 physics-motivated
+composite) are mapped to a failure-risk score by a Random Forest trained on YOLOv11n outcomes
+collected under progressive, condition-specific degradation (Day, Night, Rain, Fog).
+
+## Repository structure
+```
+.
+├── src/                  # library code (dataset, features, degradation, models, baselines, evaluation)
+├── experiments/          # one entry per result in §VI
+├── figures/              # figure regeneration scripts
+├── notebooks/
+│   └── kaggle_original/  # original Kaggle notebooks (provenance)
+├── data/                 # download instructions (benchmark on Zenodo)
+├── results/              # small outputs backing the tables
+├── paper/
+│   ├── latex/            # final accepted LaTeX source
+│   └── history/          # earlier manuscript versions
+├── requirements.txt
+└── CITATION.cff
+```
+
+## Data
+Benchmark images and CSVs: https://doi.org/10.5281/zenodo.21850194 (see `data/README.md`).
+
+## Environment
+Experiments were run on Kaggle (NVIDIA T4/P100) with Python 3.12. See `requirements.txt`.
+
+```bash
+pip install -r requirements.txt
+```
+
+## Status
+Code is being migrated from the original Kaggle notebooks into `src/` and `experiments/`.
+
+## Citation
+See `CITATION.cff`.

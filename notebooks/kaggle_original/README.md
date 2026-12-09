@@ -1,1 +1,4 @@
-# notebooks/kaggle_original — Kaggle notebooks as-is (provenance). Clean code is refactored into src/ and experiments/.
+# notebooks/kaggle_original/
+
+Original Kaggle notebooks, kept unmodified for provenance.
+Refactored code lives in `src/` and `experiments/`.
