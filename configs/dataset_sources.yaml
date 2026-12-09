@@ -1,0 +1,59 @@
+# Source datasets for the multi-weather benchmark (paper Section III-B).
+# Six public sources. Paths are the Kaggle mirrors used in the original runs;
+# change `root` to your local copies. Every image under `root` is scanned
+# recursively, except paths containing any string listed in `exclude`.
+#
+# condition:
+#   Day | Night | Rain | Fog  -> fixed by the source dataset
+#   auto_daynight             -> Day/Night assigned by the brightness rule (Sec. III-C3)
+
+output_dir: outputs/benchmark
+
+sources:
+  # 1) BDD100K - Day and Night (static splits from two community-hosted versions)
+  - name: BDD100K
+    condition: auto_daynight
+    root: /kaggle/input/datasets/a7madmostafa/bdd100k-yolo
+  - name: BDD100K
+    condition: auto_daynight
+    root: /kaggle/input/datasets/marquis03/bdd100k
+
+  # 2) Cityscapes-Rain - Rain (eleven cities, train + val)
+  - name: Cityscapes-Rain
+    condition: Rain
+    root: /kaggle/input/datasets/minhducnguyen9705/rain-cityscapes/leftImg8bit_rain
+
+  # 3) Foggy Cityscapes - Fog (six city subsets + community dense-fog release)
+  - name: Foggy-Cityscapes
+    condition: Fog
+    root: /kaggle/input/datasets/minhducnguyen9705/foggy-cityscapes/leftImg8bit_foggy
+  - name: Foggy-Cityscapes
+    condition: Fog
+    root: /kaggle/input/datasets/yessicatuteja/foggy-cityscapes-image-dataset/Foggy_Cityscapes/Dense_Fog
+
+  # 4) ACDC (RGB-Anon) - Night and Fog subsets.
+  #    *_ref folders hold clear-weather reference frames and are excluded.
+  - name: ACDC
+    condition: Night
+    root: /kaggle/input/datasets/njayadithya/rgb-anon-trainvaltest/rgb_anon/night
+    exclude: [_ref]
+  - name: ACDC
+    condition: Fog
+    root: /kaggle/input/datasets/njayadithya/rgb-anon-trainvaltest/rgb_anon/fog
+    exclude: [_ref]
+
+  # 5) DAWN - naturally captured Rain and Fog
+  - name: DAWN
+    condition: Rain
+    root: /kaggle/input/datasets/orvile/dawn-detection-in-adverse-weather-nature/DAWN/Rain
+  - name: DAWN
+    condition: Fog
+    root: /kaggle/input/datasets/orvile/dawn-detection-in-adverse-weather-nature/DAWN/Fog
+
+  # 6) Auxiliary fog road-image collections (two community-curated sets)
+  - name: Aux-Fog-1
+    condition: Fog
+    root: /kaggle/input/datasets/dhruvagg/foggy-road-images/Fog
+  - name: Aux-Fog-2
+    condition: Fog
+    root: null   # TODO: second auxiliary fog collection; not identified in the original notebooks
