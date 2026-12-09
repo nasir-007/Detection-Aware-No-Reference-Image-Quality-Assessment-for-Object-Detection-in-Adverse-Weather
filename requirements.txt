@@ -1,0 +1,10 @@
+# Versions as reported in paper §V-A
+torch==2.10.0
+ultralytics==8.4.48
+opencv-python==4.13.0
+numpy==2.0.2
+pandas
+scikit-learn
+matplotlib
+seaborn
+pyiqa
