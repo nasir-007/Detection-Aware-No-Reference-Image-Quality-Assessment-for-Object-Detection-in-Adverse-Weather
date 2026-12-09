@@ -8,6 +8,7 @@ Fog   -> depth-weighted fog + contrast reduction + Gaussian blur
 from __future__ import annotations
 
 import math
+import zlib
 
 import cv2
 import numpy as np
@@ -60,6 +61,11 @@ def apply_night(img: np.ndarray, level: float, rng: np.random.RandomState | None
                    for fx in (0.35, 0.45)) * 255 * level * 0.8
         out = out + glow[..., None]
     return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def step_rng(image_name: str, step: int) -> np.random.RandomState:
+    """Night-noise generator seeded by (image, step), so any row can be regenerated alone."""
+    return np.random.RandomState(zlib.crc32(f"{image_name}:{step}".encode()))
 
 
 def degrade(img: np.ndarray, condition: str, level: float,

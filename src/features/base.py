@@ -11,6 +11,16 @@ CANNY_LOW, CANNY_HIGH = 50, 150
 MIN_COMPONENT_PX = 5
 
 
+def fft_snr(gray: np.ndarray) -> float:
+    """x11: 10 log10 of spectral magnitude inside a centred disc (radius min(h,w)/6) over outside."""
+    mag = np.abs(np.fft.fftshift(np.fft.fft2(gray.astype(np.float64))))
+    h, w = gray.shape
+    cy, cx, r = h // 2, w // 2, min(h, w) // 6
+    yy, xx = np.ogrid[:h, :w]
+    disk = (xx - cx) ** 2 + (yy - cy) ** 2 <= r ** 2
+    return float(10 * np.log10(mag[disk].sum() / (mag[~disk].sum() + EPS)))
+
+
 def compute_base_features(img_bgr: np.ndarray) -> dict[str, float]:
     g = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     gf = g.astype(np.float64)
@@ -41,12 +51,7 @@ def compute_base_features(img_bgr: np.ndarray) -> dict[str, float]:
     else:
         x10 = 0.0
 
-    mag = np.abs(np.fft.fftshift(np.fft.fft2(gf)))                  # FFT-SNR
-    h, w = g.shape
-    cy, cx, r = h // 2, w // 2, min(h, w) // 6
-    yy, xx = np.ogrid[:h, :w]
-    disk = (xx - cx) ** 2 + (yy - cy) ** 2 <= r ** 2
-    x11 = float(10 * np.log10(mag[disk].sum() / (mag[~disk].sum() + EPS)))
+    x11 = fft_snr(g)                                                # FFT-SNR
 
     vals = (x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11)
     # rounding as stored in the released experimental CSV

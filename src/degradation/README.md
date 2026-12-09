@@ -24,4 +24,4 @@ were concatenated. `--mode published` reproduces that file exactly; `--mode clea
 per (image, step), which gives 293,046 rows for the released checkpoints
 (Day 68,109; Night 68,840; Rain 81,276; Fog 74,821).
 
-Night noise uses a per-image seed so that runs are reproducible; the original run was unseeded.
+Night noise is seeded per (image, step) (`operators.step_rng`), so runs are reproducible and any single row can be regenerated without replaying its trajectory (used by the BRISQUE/NIQE and cross-detector experiments). The original run was unseeded.

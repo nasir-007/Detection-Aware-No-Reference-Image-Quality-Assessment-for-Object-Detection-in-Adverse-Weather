@@ -20,7 +20,6 @@ import argparse
 import glob
 import os
 import time
-import zlib
 
 import cv2
 import numpy as np
@@ -29,7 +28,7 @@ from tqdm import tqdm
 
 from src.features import compute_base_features
 from .labels import CONSECUTIVE_FAIL_STOP, failure_label, outcome
-from .operators import degrade
+from .operators import degrade, step_rng
 
 CONDITIONS = ("Day", "Night", "Rain", "Fog")
 ZONES = ("Close", "Mid", "Long", "Far")
@@ -65,12 +64,11 @@ def run_image(path, condition, detector):
     clean = cv2.imread(path)
     if clean is None:
         return []
-    rng = np.random.RandomState(zlib.crc32(name.encode()))   # reproducible night noise
     rows, consec, first_fail, cont_start = [], 0, -1, -1
     for step in range(MAX_STEPS + 1):
         t0 = time.time()
         level = round(step * STEP_SIZE, 4)
-        img = degrade(clean, condition, level, rng)
+        img = degrade(clean, condition, level, step_rng(name, step))
         feats = compute_base_features(img)
         det = detector(img)
         fail_t = outcome(det["bbox_count"], det["confidence_max"])
