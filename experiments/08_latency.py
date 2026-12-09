@@ -6,7 +6,7 @@ Variants (time = features + composites + RF predict_proba, one frame, CPU, singl
   no_fft        15 features (x11 dropped)
   top7          the seven highest-importance features, RF 200/8
   top7_light    the same seven features with a smaller RF (--light-trees / --light-depth;
-                the paper does not state these values, so they are left as parameters)
+                set explicitly with these arguments)
   down360/240/180  all 16 features on a downscaled frame; fidelity = Pearson r per feature
                 against the 720p values (reported as min / median / max over features)
 YOLOv11n CPU latency (conf 0.20, imgsz 640) is measured on the same frames for the speed-up.

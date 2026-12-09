@@ -15,9 +15,3 @@ was recomputed.
 | `10_cross_detector_quantile_E4d.png` | `testforq1 (5).ipynb` cell 27 | `tab:cross_arch` (quantile labels) |
 | `11_iddaw_natural.png` | `testforq1 (4).ipynb` cell 8 | IDD-AW check |
 | `12_tau_soft_sensitivity.png` | `testforq1 (5).ipynb` cell 9 | §IV-D τ_soft sweep |
-
-Notes
-* `01_main_results_25runs.png` shows AUC 0.8909 ± 0.0046 and AP 0.6121 ± 0.0101 (25 runs,
-  ddof 1). The paper's ± 0.0045 / 0.6122 ± 0.0106 is the seed-42, 5-fold view (ddof 0), visible
-  in `12_tau_soft_sensitivity.png` at τ = 0.30.
-* All runs used the 442,431-row published table (see `src/degradation/README.md`).

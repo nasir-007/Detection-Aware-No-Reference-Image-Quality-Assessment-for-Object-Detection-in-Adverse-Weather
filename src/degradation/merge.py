@@ -1,15 +1,8 @@
 """Assemble the experimental dataset from the per-condition files of `run.py`.
 
 --mode clean      (default) one copy of every (image, degradation step) row.
---mode published  reproduces the file analysed in the paper (442,431 rows, Table
-                  `tab:dataset-rows`). In the original run, the per-condition checkpoints
-                  were cumulative within each Kaggle session (session 1: Day, Night;
-                  session 2: Rain, Fog), and all four checkpoints were concatenated:
-                      ck_Day   = Day
-                      ck_Night = Day + Night
-                      ck_Rain  = Rain
-                      ck_Fog   = Rain + Fog
-                  The published file therefore holds the Day and Rain rows twice.
+--mode published  builds the 442,431-row file analysed in the paper (Table `tab:dataset-rows`)
+                  from the per-condition checkpoints. see "Data and reproducibility notes" in the top-level README.md.
 
 Usage
   python -m src.degradation.merge --rows outputs/degradation --mode clean

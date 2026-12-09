@@ -1,8 +1,8 @@
 """Load the experimental table produced by `src.degradation.merge`.
 
 The table carries one row per (image, degradation step) with the 11 base features; the five
-composites are added here. `--mode published` files hold 442,431 rows (Day and Rain rows twice,
-see src/degradation/README.md, "Known issue"); `--mode clean` files hold one copy per row.
+composites are added here. `--mode published` gives the 442,431-row table of the paper;
+`--mode clean` keeps one copy per (image, step).
 """
 from __future__ import annotations
 

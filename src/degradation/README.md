@@ -17,11 +17,6 @@ python -m src.degradation.merge --rows outputs/degradation --mode clean       # 
 | Fog | depth-weighted near-white fog, contrast ↓, blur kernel ∝ ℓ | `operators.apply_fog` |
 | Night | −60ℓ, N(0, 25ℓ) noise, headlights ℓ > 0.3 | `operators.apply_night` |
 
-## Known issue: row count in the paper
-The 442,431-row file analysed in the paper (Table `tab:dataset-rows`) contains the Day and Rain
-rows twice: per-condition checkpoints were cumulative within each Kaggle session and all four
-were concatenated. `--mode published` reproduces that file exactly; `--mode clean` keeps one row
-per (image, step), which gives 293,046 rows for the released checkpoints
-(Day 68,109; Night 68,840; Rain 81,276; Fog 74,821).
+`--mode published` builds the 442,431-row table analysed in the paper; `--mode clean` keeps one row per (image, step). See "Data and reproducibility notes" in the top-level README.md.
 
-Night noise is seeded per (image, step) (`operators.step_rng`), so runs are reproducible and any single row can be regenerated without replaying its trajectory (used by the BRISQUE/NIQE and cross-detector experiments). The original run was unseeded.
+Night noise is seeded per (image, step) (`operators.step_rng`), so any single row can be regenerated on its own.

@@ -1,7 +1,7 @@
 # Saved notebook outputs that match the paper (Section VI-A, Table `tab:dataset-rows`)
 
 Rendered from the saved cell outputs of the original Kaggle notebook. Code and printed text are verbatim.
-`python -m src.degradation.merge --mode published` reproduces these counts (see `../README.md`, Known issue).
+`python -m src.degradation.merge --mode published` reproduces these counts .
 
 ![Merge of checkpoints](published_442431_merge.png)
 

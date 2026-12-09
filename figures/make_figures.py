@@ -34,7 +34,7 @@ TAU_SOFT = 0.30
 
 
 def trajectories(df):
-    return df.drop_duplicates(["image_name", "degradation_step"])   # published table holds Day/Rain twice
+    return df.drop_duplicates(["image_name", "degradation_step"])   # one row per (image, step)
 
 
 def fig_samples(bench, out):

@@ -8,4 +8,4 @@ matches a reported number is rendered in the `outputs/` folder of the correspond
 * `src/degradation/outputs/`: the 442,431-row merge
 * `experiments/outputs/`: evaluation results
 
-`experiments/README.md` lists which paper values were matched and which were not found.
+See the top-level README.md for the comparison with the paper.

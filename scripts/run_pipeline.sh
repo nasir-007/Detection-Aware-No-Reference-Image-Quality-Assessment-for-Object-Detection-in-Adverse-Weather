@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end reproduction, in the order of the paper.
 #   MODE=published (default) reproduces the 442,431-row table analysed in the paper;
-#   MODE=clean uses one copy per (image, step) row (293,046 rows). See src/degradation/README.md.
+#   MODE=clean keeps one copy per (image, step) row. See README.md.
 # Optional: IDDAW=/path/to/IDDAW enables the natural-frame check; LIGHT_TREES / LIGHT_DEPTH enable 08_latency.
 set -euo pipefail
 MODE=${MODE:-published}
