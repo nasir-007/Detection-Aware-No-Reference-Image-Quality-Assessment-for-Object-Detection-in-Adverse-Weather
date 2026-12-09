@@ -15,7 +15,7 @@ def main():
     t = calibrate(d.failure_flag.values, d.oof_risk.values)
     for k, v in t.items():
         print(k, {kk: round(vv, 4) for kk, vv in v.items()})
-    save(t, a.out, "06_thresholds.json")
+    save(t, a.out, "07_thresholds.json")
 
 
 if __name__ == "__main__":

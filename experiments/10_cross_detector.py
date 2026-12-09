@@ -51,7 +51,7 @@ def main():
     ap.add_argument("--benchmark", help="needed with --relabel")
     ap.add_argument("--relabel", action="store_true")
     a = ap.parse_args()
-    lab = os.path.join(a.out, "08_sample_with_detector_labels.csv")
+    lab = os.path.join(a.out, "10_sample_with_detector_labels.csv")
     if a.relabel:
         S = relabel(pd.read_csv(a.sample), a.benchmark)
         save(S, a.out, os.path.basename(lab))
@@ -87,7 +87,7 @@ def main():
     t = pd.DataFrame(rows)
     pd.set_option("display.width", 250)
     print(t.round(4).to_string(index=False))
-    save(t, a.out, "08_cross_detector.csv")
+    save(t, a.out, "10_cross_detector.csv")
 
 
 if __name__ == "__main__":

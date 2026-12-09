@@ -9,7 +9,7 @@ def main():
     a = parser(__doc__).parse_args()
     t = mdi_importance(load_corpus(a.table), FEATURES)
     print(t.round(3).to_string(index=False))
-    save(t, a.out, "05_importance.csv")
+    save(t, a.out, "06_importance.csv")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ def main():
                      "ap": r.ap.mean(), "ap_std": r.ap.std(ddof=0)})
     t = pd.DataFrame(rows)
     print(t.round(4).to_string(index=False))
-    save(t, a.out, "10_tau_soft.csv")
+    save(t, a.out, "12_tau_soft.csv")
 
 
 if __name__ == "__main__":

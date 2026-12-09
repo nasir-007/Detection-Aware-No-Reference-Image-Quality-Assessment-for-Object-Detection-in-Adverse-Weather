@@ -113,7 +113,7 @@ def main():
     t.loc[t.variant == "top7_light", "auc"] = run_groupkfold(df, top7, 42, light)[0].auc.mean()
     t.loc[t.variant == "full_fft720", "auc"] = run_groupkfold(df, FEATURES, 42)[0].auc.mean()
     print(t.round(4).to_string(index=False))
-    save(t, a.out, "07a_latency.csv")
+    save(t, a.out, "08_latency.csv")
 
 
 if __name__ == "__main__":

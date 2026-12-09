@@ -59,7 +59,7 @@ def main():
     t = pd.DataFrame(rows)
     print(t.drop(columns="features").round(4).to_string(index=False))
     print(f"corr(sharpness, blur_score) = {df.sharpness.corr(df.blur_score):.4f}")
-    save(t, a.out, "04_ablation.csv")
+    save(t, a.out, "05_ablation.csv")
 
     if a.sample:
         S = pd.read_csv(a.sample)
@@ -73,7 +73,7 @@ def main():
         c = pd.DataFrame(out)
         print("\nProposed-16 vs Full Base-11 on the 8,000-row subsample (25 paired runs):\n",
               c.to_string(index=False))
-        save(c, a.out, "04_composites_significance.csv")
+        save(c, a.out, "05_composites_significance.csv")
 
 
 if __name__ == "__main__":

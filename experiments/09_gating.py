@@ -35,7 +35,7 @@ def main():
     gate = pd.DataFrame([{"tau": t, "skipped_share": (r >= t).mean(),
                           "failures_flagged": ((r >= t) & (y == 1)).sum() / y.sum()} for t in a.taus])
     print(gate.round(4).to_string(index=False))
-    save(gate, a.out, "07b_gate.csv")
+    save(gate, a.out, "09_gate.csv")
 
     esc = []
     for k in (3, 5, 10):
@@ -57,7 +57,7 @@ def main():
                     "share_before_failure": float((leads > 0).mean()) if len(leads) else np.nan})
     esc = pd.DataFrame(esc)
     print(esc.round(4).to_string(index=False))
-    save(esc, a.out, "07b_escalation.csv")
+    save(esc, a.out, "09_escalation.csv")
 
 
 if __name__ == "__main__":

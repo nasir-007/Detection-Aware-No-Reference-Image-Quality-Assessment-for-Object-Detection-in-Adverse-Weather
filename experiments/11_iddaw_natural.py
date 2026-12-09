@@ -106,7 +106,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     M = freeze(load_corpus(a.table))
-    joblib.dump(M, os.path.join(a.out, "09_frozen_rf.joblib"))
+    joblib.dump(M, os.path.join(a.out, "11_frozen_rf.joblib"))
     S = drop_near_duplicates(sample_frames(a.iddaw),
                              sorted(glob.glob(os.path.join(a.benchmark, "*", "images", "*"))))
     print(f"{len(S)} frames from {S.seq.nunique()} sequences after near-duplicate removal")
@@ -126,7 +126,7 @@ def main():
     T = pd.concat([S, add_composite_features(pd.DataFrame(rows))], axis=1)
     T["y"] = ((T.bbox_count == 0) | (T.confidence_max < 0.30)).astype(int)
     T["DRS-RF (frozen)"] = M["rf"].predict_proba(M["scaler"].transform(T[FEATURES].values))[:, 1]
-    save(T, a.out, "09_iddaw_frames.csv")
+    save(T, a.out, "11_iddaw_frames.csv")
 
     out = []
     for m in ("DRS-RF (frozen)", "BRISQUE", "NIQE"):
@@ -136,7 +136,7 @@ def main():
     R = pd.DataFrame(out)
     print(f"frozen Youden threshold = {M['threshold']:.3f}")
     print(R.to_string(index=False))
-    save(R, a.out, "09_iddaw_report.csv")
+    save(R, a.out, "11_iddaw_report.csv")
 
 
 if __name__ == "__main__":

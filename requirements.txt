@@ -1,12 +1,16 @@
 # Versions as reported in paper §V-A
 torch==2.10.0
-ultralytics==8.4.48
+torchvision          # Faster R-CNN R50-FPN v2 (cross-detector check)
+ultralytics==8.4.48  # YOLOv11n, YOLOv8n, RT-DETR-l
 opencv-python==4.13.0
 numpy==2.0.2
 pandas
+scipy
 scikit-learn
+joblib
 matplotlib
 seaborn
-pyiqa
+pillow
+pyiqa                # BRISQUE, NIQE
 pyyaml
 tqdm
