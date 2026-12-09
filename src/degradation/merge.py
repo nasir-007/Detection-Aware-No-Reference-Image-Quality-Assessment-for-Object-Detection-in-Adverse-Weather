@@ -2,7 +2,7 @@
 
 --mode clean      (default) one copy of every (image, degradation step) row.
 --mode published  builds the 442,431-row file analysed in the paper (Table `tab:dataset-rows`)
-                  from the per-condition checkpoints. see "Data and reproducibility notes" in the top-level README.md.
+                  from the per-condition checkpoints. See "Data and reproducibility notes" in the top-level README.md.
 
 Usage
   python -m src.degradation.merge --rows outputs/degradation --mode clean
