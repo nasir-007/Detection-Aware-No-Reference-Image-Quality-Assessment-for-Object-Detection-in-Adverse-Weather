@@ -1,9 +1,11 @@
 # Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving
 
+[![DOI](https://img.shields.io/badge/DOI-10.1109%2FACCESS.2026.3759791-blue)](https://doi.org/10.1109/ACCESS.2026.3759791)
+
 Official code for the paper published in *IEEE Access*.
 
 > Md. Nasir Uddin, F M Javed Mehedi Shamrat, Rayed Ghazawi, Mazen Omar Khairo, Xujuan Zhou.
-> DOI: _TODO_
+> *IEEE Access*, 2026. DOI: [10.1109/ACCESS.2026.3759791](https://doi.org/10.1109/ACCESS.2026.3759791)
 
 ## Overview
 A detection-aware NR-IQA framework that predicts object-detector failure from a single image,
@@ -42,4 +44,12 @@ pip install -r requirements.txt
 Code is being migrated from the original Kaggle notebooks into `src/` and `experiments/`.
 
 ## Citation
-See `CITATION.cff`.
+```bibtex
+@article{uddin2026detectionaware,
+  author  = {Uddin, Md. Nasir and Shamrat, F M Javed Mehedi and Ghazawi, Rayed and Khairo, Mazen Omar and Zhou, Xujuan},
+  title   = {Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving},
+  journal = {IEEE Access},
+  year    = {2026},
+  doi     = {10.1109/ACCESS.2026.3759791}
+}
+```
