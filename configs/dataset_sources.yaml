@@ -62,4 +62,4 @@ sources:
     root: /kaggle/input/datasets/dhruvagg/foggy-road-images/Fog
   - name: Aux-Fog-2
     condition: Fog
-    root: null   # TODO: second auxiliary fog collection; not identified in the original notebooks
+    root: /kaggle/input/datasets/yessicatuteja/foggy-cityscapes-image-dataset/Foggy_Cityscapes/Medium_Fog

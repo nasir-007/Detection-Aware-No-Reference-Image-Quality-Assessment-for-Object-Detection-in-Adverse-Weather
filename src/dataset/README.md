@@ -53,7 +53,6 @@ write images, YOLO pseudo-labels, manifest.csv, dedup_log.csv
 - ACDC Night uses all splits including `*_ref`, as in the original run. Each image must also be classified Night by the brightness rule (`verify_daynight`), which rejects clear-day reference frames. ACDC Fog excludes `*_ref`.
 - Files are processed in sorted order; no random shuffling.
 - Output JPEG quality is 95 (taken from the original notebooks).
-- The second auxiliary fog collection is not identified (`root: null` in the config).
 
 The original notebooks contained manual curation steps between selection runs.
 Running this code on the same sources is therefore not guaranteed to reproduce the
