@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper below."
+doi: "10.1109/ACCESS.2026.3759791"
+title: "Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving"
+authors:
+  - family-names: Uddin
+    given-names: Md. Nasir
+    orcid: "https://orcid.org/0009-0005-6902-5972"
+  - family-names: Shamrat
+    given-names: F M Javed Mehedi
+    orcid: "https://orcid.org/0000-0001-9176-3537"
+  - family-names: Ghazawi
+    given-names: Rayed
+  - family-names: Khairo
+    given-names: Mazen Omar
+  - family-names: Zhou
+    given-names: Xujuan
+    orcid: "https://orcid.org/0000-0002-1736-739X"
+preferred-citation:
+  type: article
+  title: "Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving"
+  journal: "IEEE Access"
+  authors:
+    - family-names: Uddin
+      given-names: Md. Nasir
+      orcid: "https://orcid.org/0009-0005-6902-5972"
+    - family-names: Shamrat
+      given-names: F M Javed Mehedi
+      orcid: "https://orcid.org/0000-0001-9176-3537"
+    - family-names: Ghazawi
+      given-names: Rayed
+    - family-names: Khairo
+      given-names: Mazen Omar
+    - family-names: Zhou
+      given-names: Xujuan
+      orcid: "https://orcid.org/0000-0002-1736-739X"
+  year: 2026
+  doi: "10.1109/ACCESS.2026.3759791"
+  url: "https://doi.org/10.1109/ACCESS.2026.3759791"

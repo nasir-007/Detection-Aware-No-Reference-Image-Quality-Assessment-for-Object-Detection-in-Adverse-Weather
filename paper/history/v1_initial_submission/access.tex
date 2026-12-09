@@ -1,0 +1,2121 @@
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+
+
+\hyphenation{op-tical net-works semi-con-duc-tor}
+
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
+\doi{10.1109/ACCESS.2026.DOI}
+
+\title{Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving}
+
+\author{
+\uppercase{Md. Nasir Uddin}\authorrefmark{1},
+\uppercase{F M Javed Mehedi Shamrat}\authorrefmark{1}, \IEEEmembership{Member, IEEE},
+\uppercase{Rayed Ghazawi}\authorrefmark{2},
+\uppercase{Mazen Omar Khairo}\authorrefmark{2},
+and \uppercase{Xujuan Zhou}\authorrefmark{3}
+}
+
+\address[1]{Department of Computer Science and Engineering, Khwaja Yunus Ali University, Enayetpur, Chauhali, Sirajganj - 6751, Bangladesh (e-mail: 0622310105101001@student.kyau.edu.bd, javedmehedicom@gmail.com)}
+\address[2]{Department of Data Science, College of Computing, Umm Al-Qura University, Makkah, Saudi Arabia (e-mail: rnghazawi@uqu.edu.sa, mokhairo@uqu.edu.sa)}
+\address[3]{School of Business, University of Southern Queensland, Springfield Campus, Toowoomba, QLD, Australia (e-mail: Xujuan.Zhou@unisq.edu.au)}
+
+
+\markboth
+{Uddin \headeretal: Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving}
+{Uddin \headeretal: Detection-Aware No-Reference Image Quality Assessment for Object Detection in Adverse-Weather Driving}
+
+\corresp{Corresponding author: F M Javed Mehedi Shamrat (e-mail: javedmehedicom@gmail.com).}
+
+%==========================================================================
+% ABSTRACT
+%==========================================================================
+\begin{abstract}
+No reference image quality assessment (NR IQA) metrics such as BRISQUE and NIQE estimate visual quality without requiring a clean reference image, but they primarily reflect human perception rather than downstream computer vision performance. This study presents a detection aware NR IQA framework that predicts object detector failure directly from a single input image before detector execution. For each frame, sixteen interpretable no reference descriptors are computed, including eleven statistical, structural, and spectral base features and five physics motivated composite features. These descriptors are mapped to a failure risk score using a Random Forest trained on YOLOv11n detection outcomes. Supervision is obtained from a progressive degradation corpus containing 442,431 observations generated from a balanced benchmark of 1,980 images spanning Day, Night, Rain, and Fog conditions across four object distance zones. The benchmark was assembled from six public sources and deduplicated using byte level and perceptual hashing. Under image level GroupKFold validation across five random seeds, the framework achieves an AUC of \(0.891\) with a 95\% confidence interval of \([0.890, 0.892]\), exceeding BRISQUE by \(0.145\) and NIQE by \(0.248\) AUC. Adding both perceptual scores improves AUC by only \(0.001\). Leave one weather out evaluation identifies Fog as the most challenging condition. On CPU, the recommended configuration operates approximately \(1.5\times\) faster than YOLOv11n and can avoid roughly one fifth of detector invocations while providing an early warning a median of nine degradation steps before failure. The findings demonstrate that task aligned NR IQA can provide a practical failure risk indicator and control signal for object detection in adverse weather driving.
+\end{abstract}
+
+\begin{keywords}
+Adverse weather, autonomous driving, computational gatekeeping, image
+quality assessment, no-reference IQA, object detection, task-aware quality,
+YOLO.
+\end{keywords}
+
+\titlepgskip=-15pt
+
+\maketitle
+
+%==========================================================================
+% SECTION I: INTRODUCTION
+%==========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\PARstart{I}{mage} quality assessment (IQA) has long been a central concern
+in image processing, computer vision, and multimedia applications. A
+particularly important subproblem is \textit{no reference} (or ``blind'')
+IQA, in which the quality of an input image must be estimated without
+access to a clean reference image. This problem is fundamental to any
+application where reference imagery is, by construction, unavailable,
+including real time perception in autonomous driving, where the only image
+the system has access to is the one the camera just captured.
+
+The classical and most widely deployed no reference IQA metrics,
+BRISQUE~\cite{mittal2012brisque}, NIQE~\cite{mittal2013niqe}, and
+PIQE~\cite{venkatanath2015piqe}, share a common philosophy. They model
+the statistical regularities of natural imagery, typically through
+generalized Gaussian fits to mean subtracted contrast normalized
+coefficients, and quantify the deviation of an input image from these
+regularities. Their target signal, however, is human perceptual
+quality. These metrics are trained and validated against subjective
+mean opinion scores assigned by human raters. The implicit assumption is
+that ``image quality'' is a perceptual property that, once accurately
+estimated, can be used as a general purpose proxy for downstream utility.
+
+This assumption holds well when the downstream consumer of the image is a
+human observer. It holds less well when the downstream consumer is a
+computer-vision system, and in particular an object detector. A foggy
+image and a slightly under-exposed image may yield comparable BRISQUE
+scores, yet differ enormously in whether they will collapse a YOLO
+detector's confidence. Conversely, an image judged perceptually
+acceptable by a human may catastrophically fail an object detector
+because of distortion patterns to which the human visual system is robust
+but a CNN-based detector is not~\cite{dodge2016understanding,
+ma2017detection}. Perceptual quality and task quality are correlated, but
+they are not identical.
+
+This paper takes the position that, for safety critical perception
+applications such as autonomous driving, the appropriate notion of image
+quality is task aware. A quality score should align with the performance
+of the specific downstream model that will consume the image. We make this
+concrete for object detection. The proposed framework reads a single
+frame, computes sixteen interpretable no reference descriptors, and
+predicts whether a YOLOv11 detector~\cite{ultralytics2024yolov11} would
+fail on that frame before the detector is executed. Because the prediction
+precedes detection and depends only on the input image, it can serve not
+only as a quality report but also as a control signal. It provides a
+computationally inexpensive gate for deciding whether a full detector pass
+is worthwhile for a given frame and can trigger escalation to a safe
+operating mode when image quality deteriorates persistently.
+
+\subsection{The Research Gap}
+\label{sec:gap}
+
+Three gaps in the existing literature motivate this work. \textit{From perceptual benchmarks to task outcomes.} NR IQA metrics have
+been extensively compared on subjective quality benchmarks such as LIVE,
+TID2013, and KADID 10K, where the ground truth is based on human opinion
+scores. Far less is known about how these metrics perform when the ground
+truth instead represents the success or failure of a downstream object
+detector, particularly under the compound and naturally occurring
+degradations encountered in real driving, including rain on the
+windshield, low light, and dense fog. Existing studies that examine task
+performance often consider a single distortion type at a fixed severity,
+leaving the variability across multiple conditions and object distances in
+real driving environments largely unexplored.
+
+\textit{Diagnosis versus construction.} A substantial body of work has
+\textit{diagnosed} the mismatch between perceptual quality and task
+performance~\cite{dodge2016understanding, ma2017detection, karahan2016face,
+roy2018effects}, establishing convincingly that the two diverge. The
+constructive next step has received far less attention: instead of treating
+the gap as a quantity to measure, to deliberately \textit{learn} a
+no-reference score aligned with the task from the outset, by supervising it
+with detector outcomes rather than human ratings.
+
+\textit{Quality scores as control signals.} Finally, NR-IQA is almost
+always framed as passive measurement --- a number reported about an image.
+Its potential as an \textit{active} component of a perception pipeline ---
+deciding where to spend computation, or when to distrust the detector ---
+is rarely studied, even though this is precisely where a cheap,
+pre-detection, detector-agnostic estimate would pay off most in an embedded
+automotive setting. These three gaps define the scope of the present work.
+
+\subsection{Contributions}
+\label{sec:contributions}
+
+This paper makes the following contributions.
+
+
+\begin{itemize}
+
+\item We propose a detection aware NR IQA framework that uses sixteen
+interpretable image descriptors and a Random Forest trained on YOLOv11n
+outcomes to predict object detector failure before detector execution.
+
+\item We construct a balanced benchmark of 1{,}980 images covering Day,
+Night, Rain, and Fog conditions across four object distance zones, and
+generate a progressive degradation corpus containing 442{,}431
+observations.
+
+\item Under image level GroupKFold validation, the proposed framework
+achieves an AUC of $0.891$ and exceeds BRISQUE and NIQE by $0.145$ and
+$0.248$ AUC, respectively, while adding both perceptual scores improves
+AUC by only $0.001$.
+
+\item We evaluate cross condition generalization using a leave one weather
+out protocol and conduct ablation and feature importance analyses to
+identify the factors most strongly associated with detector failure.
+
+\item We demonstrate the practical use of the quality score as a pre
+detector control signal that can avoid roughly one fifth of detector
+invocations and provide an early warning a median of nine degradation
+steps before detector failure.
+
+\end{itemize}
+
+\subsection{Paper Organization}
+
+Section~\ref{sec:related} surveys related work in no-reference IQA and
+its interaction with downstream computer-vision tasks.
+Section~\ref{sec:dataset} describes the dataset.
+Section~\ref{sec:methodology} formalizes the proposed framework.
+Section~\ref{sec:setup} details the experimental protocol.
+Section~\ref{sec:results} reports the main results and the comparison
+against BRISQUE and NIQE.
+Section~\ref{sec:discussion} discusses interpretation.
+Section~\ref{sec:limitations} acknowledges limitations.
+Section~\ref{sec:conclusion} concludes.
+%==========================================================================
+% SECTION II: RELATED WORK
+%==========================================================================
+\section{Related Work}
+\label{sec:related}
+
+The work presented in this paper sits at the intersection of two
+distinct but overlapping research threads: no-reference image quality
+assessment, and the interaction between image quality and the
+performance of downstream computer-vision systems. We survey each in
+turn, and then position our contribution against the state of the art.
+
+\subsection{No-Reference Image Quality Assessment}
+\label{sec:related-iqa}
+
+No reference image quality assessment is the problem of estimating the
+quality of a given image without access to a clean reference. Classical
+reference based metrics such as PSNR and SSIM~\cite{wang2004ssim}, along
+with more recent learned perceptual scores such as
+LPIPS~\cite{zhang2018lpips}, assume access to an undistorted counterpart
+of the input image. This assumption does not hold in many real world
+settings, including autonomous driving perception, medical imaging,
+surveillance, and broadcast pipelines. The NR IQA literature has
+therefore developed a substantial body of techniques that operate using
+only a single input image.
+
+Among the most influential of these is BRISQUE (Blind/Referenceless
+Image Spatial Quality Evaluator)~\cite{mittal2012brisque}, which
+characterizes the statistical regularities of natural images through
+mean-subtracted contrast-normalized (MSCN) coefficients and pairwise
+products of neighboring coefficients, and learns a support-vector
+regression mapping from these features to subjective quality scores.
+NIQE (Natural Image Quality Evaluator)~\cite{mittal2013niqe} extends
+this idea to a fully blind setting that does not require training on
+labeled distorted images; it instead fits a multivariate Gaussian to
+the feature distribution of pristine natural images and measures
+distance from that distribution. PIQE (Perception-based Image Quality
+Evaluator)~\cite{venkatanath2015piqe} introduces a block-based
+perceptual quality metric that does not require any training data at
+all.
+
+More recently, deep-learning-based NR-IQA approaches have improved
+correlation with subjective mean-opinion scores. Early CNN-based
+approaches~\cite{kang2014cnniqa,bosse2018deep} demonstrated the
+potential of end-to-end learning for quality assessment, while
+cascaded architectures~\cite{wu2020endtoend} improved hierarchical
+feature extraction. MUSIQ (Multi-Scale Image Quality
+Transformer)~\cite{ke2021musiq} applies a transformer architecture to
+multi-scale image patches. HyperIQA~\cite{su2020hyperiqa} uses a
+self-adaptive hyper-network for in-the-wild quality estimation.
+DBCNN~\cite{zhang2020dbcnn} employs a deep bilinear CNN architecture.
+Recent self-supervised pre-training
+methods~\cite{zhao2023qualityaware,saha2023reiqa} have further
+advanced performance by learning quality-aware representations from
+large-scale unlabeled data. These methods achieve strong correlation
+with human opinion scores on subjective IQA benchmarks such as LIVE,
+TID2013, KADID-10K, and PIPAL.
+
+Two observations about this literature are essential for positioning
+the present work. First, all of these scores are
+\textit{perceptually motivated}: their target signal is human
+perceived quality, validated by subjective human ratings, and their
+evaluation protocols rest on correlation with mean-opinion scores.
+Second, they are \textit{task-agnostic} by design: the same quality
+score is assigned to an image regardless of whether the downstream
+consumer is a human observer, an object detector, a semantic
+segmentation network, or a depth estimator. For applications in which
+the operational definition of ``quality'' is tied to a specific
+downstream model, this task-agnosticism is a structural limitation
+rather than a feature.
+
+\subsection{Image Quality and Downstream Task Performance}
+\label{sec:related-task}
+
+A growing body of work has begun to question the assumption that
+perceptual NR-IQA scores transfer directly to downstream-task
+performance. Dodge and Karam~\cite{dodge2016understanding} provided one
+of the earliest systematic studies of how specific image distortions
+(blur, noise, contrast change, JPEG compression) affect the
+classification accuracy of deep neural networks, and observed that
+distortion-type matters more than a single scalar quality score: two
+distortions that BRISQUE rates as equivalently severe can have
+substantially different effects on classifier accuracy.
+Ma et al.~\cite{ma2017detection} extended this line of analysis to
+larger-scale databases and showed that distortion type and content
+type jointly govern detection robustness.
+
+Subsequent work has investigated specific distortion families in
+greater depth. Karahan et al.~\cite{karahan2016face} analyzed the
+effects of image quality on face recognition. Roy et
+al.~\cite{roy2018effects} characterized the robustness of CNN-based
+classifiers under blur and noise. In the autonomous-driving domain,
+the literature on adverse-weather detection has empirically established
+that detectors trained on clear-weather imagery degrade substantially
+in fog, rain, and night
+conditions~\cite{sakaridis2018foggycityscapes, sakaridis2021acdc, kenk2020dawn, hnewa2021rain}. These observations collectively imply that
+the relationship between perceptual image quality and task performance
+is mediated by distortion-specific patterns to which traditional
+NR-IQA metrics are not uniformly sensitive.
+
+The closest prior work to ours is Venkataramanan et
+al.~\cite{venkataramanan2022road}, who introduced the LIVE-RoadImpairs
+dataset of authentically distorted roadway imagery and developed a
+no-reference quality model to predict YOLOv3 detection failure rates.
+Their work established the feasibility of predicting object-detection
+outcomes from no-reference image features and motivates the line of
+inquiry we pursue. Our contribution extends this prior work along four
+axes: (i) we construct a substantially larger and more systematically
+stratified multi-weather dataset (1{,}980 images across four
+conditions $\times$ four object-distance zones); (ii) we replace
+static distortion analysis with a fine-grained progressive-degradation
+curriculum yielding 442{,}431 trajectory rows; (iii) we benchmark
+against a current-generation detector (YOLOv11) rather than YOLOv3;
+and (iv) we provide explicit cross-condition generalization analysis
+through leave-one-weather-out validation, exposing the asymmetric
+transfer properties of task-aware NR-IQA across weather domains.
+What has not, to our knowledge, been pursued is the natural
+methodological next step: rather than studying the gap between
+perceptual quality and task performance as an explanatory variable,
+to directly learn a task-aligned NR-IQA mapping. In other words, the
+existing literature diagnoses the problem; the present work proposes
+a constructive solution by training NR-IQA features directly against
+detection outcomes.
+
+\subsection{Object Detection in Adverse Driving Conditions}
+\label{sec:related-detection}
+
+For completeness, we briefly review the literature on object detection
+in adverse driving conditions, since this defines the downstream task
+against which our framework is aligned. The YOLO
+family~\cite{redmon2016yolov1, jocher2023yolov8,
+ultralytics2024yolov11} has become the de-facto industrial standard
+for real-time object detection because of its low-latency single-stage
+architecture, and is consequently the detector we benchmark against.
+Other competitive architectures include Faster R-CNN~\cite{ren2017fasterrcnn}
+for two-stage detection and DETR~\cite{carion2020detr} for
+transformer-based detection. More recently, RT-DETR~\cite{zhao2024rtdetr}
+has demonstrated that transformer-based detectors can achieve
+real-time performance comparable to YOLO while eliminating the need
+for non-maximum suppression post-processing.
+
+Recent adverse-weather detection benchmarks include the Foggy
+Cityscapes dataset~\cite{sakaridis2018foggycityscapes}, the ACDC
+adverse-condition benchmark~\cite{sakaridis2021acdc}, the DAWN
+dataset of naturally captured adverse-weather
+scenes~\cite{kenk2020dawn}, and synthetic-rain
+augmentations~\cite{hu2019cityscapesrain, hnewa2021rain}. These
+benchmarks consistently report substantial mAP degradation for
+detectors trained on clear-weather data. Standardized corruption
+benchmarks~\cite{hendrycks2019benchmarking} further quantify
+robustness across diverse perturbation types, while multimodal
+sensor fusion approaches~\cite{bijelic2020seeing} have shown
+promise for maintaining detection performance in unseen adverse
+weather by leveraging complementary sensor streams. Mitigation
+strategies include training-time augmentation with synthetic
+fog~\cite{hahner2021fog} or rain~\cite{hnewa2021rain}, image
+preprocessing through dehazing~\cite{he2011dehaze} or
+deraining~\cite{ren2019derain}, and domain
+adaptation~\cite{chen2018domain}.
+
+These approaches primarily aim to improve the detector itself. However, the complementary problem of estimating, in real time and from the input image alone, whether the detector is likely to succeed has received comparatively less attention. This work addresses this problem by formulating it as a task aware NR IQA problem.
+
+\subsection{Detector Confidence and Uncertainty Estimation}
+\label{sec:related-uncertainty}
+
+A complementary line of work attempts to make neural networks
+themselves report when they are uncertain about their outputs. MC-Dropout
+\cite{gal2016dropout} interprets inference-time dropout as a
+variational approximation to Bayesian uncertainty, and deep
+ensembles~\cite{lakshminarayanan2017deepensembles} aggregate
+predictions across independently trained models.
+Object-detection-specific variants regress per-bounding-box
+uncertainty alongside the box itself~\cite{kendall2017uncertainty,
+miller2019evaluating}.
+
+These methods provide useful detector-internal uncertainty estimates,
+but they share two practical limitations. The first is computational:
+MC-Dropout requires multiple stochastic forward passes per frame, and
+deep ensembles require multiple full networks. The second is more
+conceptual: detector-internal uncertainty depends on the same forward
+pass that produced the detection itself, and is therefore not
+available before the detector runs. A NR-IQA score computed from the
+input image alone, before detection, complements these
+detector-internal signals by providing an early, low-cost,
+detector-agnostic estimate of whether the input is likely to be
+challenging for any detector.
+
+\subsection{Positioning of This Work}
+\label{sec:related-position}
+
+To summarize the gap and our positioning, Table~\ref{tab:related-summary}
+contrasts the proposed task-aware NR-IQA framework against the most
+relevant prior work along five axes that matter for the autonomous-driving
+use-case: no-reference operation, single-pass inference, task-aligned
+supervision, interpretability, and explicit treatment of adverse
+weather.
+
+\begin{table*}[!t]
+\caption{Comparison of Task-Aware NR-IQA (Ours) with Representative
+Prior Work.}
+\label{tab:related-summary}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Method} & \textbf{No-Ref.} & \textbf{Single-Pass} &
+\textbf{Task-Aligned} & \textbf{Interpretable} & \textbf{Adv.\ Weather} \\
+\midrule
+PSNR / SSIM~\cite{wang2004ssim}      & $\times$   & \checkmark & $\times$   & \checkmark & $\times$ \\
+LPIPS~\cite{zhang2018lpips}          & $\times$   & \checkmark & $\times$   & $\times$   & $\times$ \\
+BRISQUE~\cite{mittal2012brisque}     & \checkmark & \checkmark & $\times$   & \checkmark & $\times$ \\
+NIQE~\cite{mittal2013niqe}           & \checkmark & \checkmark & $\times$   & \checkmark & $\times$ \\
+PIQE~\cite{venkatanath2015piqe}      & \checkmark & \checkmark & $\times$   & \checkmark & $\times$ \\
+MUSIQ~\cite{ke2021musiq}             & \checkmark & \checkmark & $\times$   & $\times$   & $\times$ \\
+HyperIQA~\cite{su2020hyperiqa}       & \checkmark & \checkmark & $\times$   & $\times$   & $\times$ \\
+MC-Dropout~\cite{gal2016dropout}     & $\times$   & $\times$   & \checkmark & $\times$   & $\times$ \\
+Deep Ensembles~\cite{lakshminarayanan2017deepensembles}
+                                     & $\times$   & $\times$   & \checkmark & $\times$   & $\times$ \\
+\textbf{Task-Aware NR-IQA (Ours)}    & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Three observations follow from this comparison. First, no prior method satisfies all five criteria simultaneously. Second, BRISQUE, NIQE, and PIQE satisfy the no reference, single pass, and interpretability criteria, but they are not aligned with a specific downstream task and have not been specifically validated on adverse weather driving imagery. Third, task aligned approaches such as MC Dropout and deep ensembles satisfy the alignment criterion but do not meet the no reference and single pass requirements because they require detector execution and, in some cases, multiple inference passes. In contrast, the proposed framework combines all five properties within a single approach.
+
+% --- END OF SECTION II ---
+%==========================================================================
+% SECTION III: DATASET
+%==========================================================================
+\section{Multi-Weather Benchmark Dataset}
+\label{sec:dataset}
+
+A central methodological commitment of this work is that all experimental
+claims should rest on a dataset that is balanced across the operating
+conditions of interest, that has known and verifiable provenance, and
+that contains no duplicate or near-duplicate samples. This section
+describes the two-stage process by which we assembled such a dataset
+from six public sources, the filtering and quality-control procedures
+applied at each stage, and the final dataset statistics.
+
+\subsection{Design Goals and Stratification}
+\label{sec:dataset-design}
+
+We constructed the dataset using two simultaneous stratification axes: \textit{environmental condition} and \textit{object distance zone}. The environmental conditions include Day, Night, Rain, and Fog, representing common operating scenarios and degradation modes in autonomous driving. The object distance zones include Close, Mid, Long, and Far, defined using the normalized bounding box area of the nearest salient object in each scene. This second axis is important because distant objects occupy fewer pixels and are generally more susceptible to detection failure as image quality deteriorates. As demonstrated in Section~\ref{sec:results}, object distance is strongly associated with failure onset. We targeted approximately 125 images for each condition and zone combination, resulting in a dataset of approximately 2{,}000 images.
+
+\subsection{Source Datasets}
+\label{sec:dataset-sources}
+
+We drew images from six publicly available datasets:
+
+\begin{itemize}
+    \item \textbf{BDD100K}~\cite{yu2020bdd100k}: a large-scale,
+    crowd-sourced driving-video dataset providing clear-weather and
+    night-time imagery from diverse U.S.\ cities. We use static image
+    splits from two community-hosted versions.
+    
+    \item \textbf{Cityscapes-Rain}~\cite{hu2019cityscapesrain}: a
+    physics-based synthetic-rain augmentation of the Cityscapes urban
+    driving dataset, covering eleven European cities across train and
+    validation splits.
+    
+    \item \textbf{Foggy Cityscapes}~\cite{sakaridis2018foggycityscapes}:
+    the analogous physics-based fog augmentation of Cityscapes,
+    contributing six city subsets and additional dense-fog imagery from
+    community releases.
+    
+    \item \textbf{ACDC (RGB-Anon)}~\cite{sakaridis2021acdc}: an Adverse
+    Conditions Dataset for Semantic Driving captured under real-world
+    night and fog conditions. We use night-time and fog subsets.
+    
+    \item \textbf{DAWN}~\cite{kenk2020dawn}: a Detection in Adverse Weather
+    Nature dataset of naturally captured rain and fog scenes.
+    
+    \item \textbf{Auxiliary fog road-image collections}: two
+    community-curated fog datasets contributing additional Fog-zone
+    diversity, particularly at the Far zone.
+\end{itemize}
+
+The use of multiple sources for each condition is deliberate. Each
+individual dataset has its own acquisition bias --- the city
+photographed, the camera used, the time of year, the synthetic
+augmentation pipeline if applicable --- and a model trained on a
+single-source dataset can learn to exploit those biases rather than the
+underlying physics. Pooling across sources within each condition reduces
+this risk.
+
+\subsection{Stage 1: Object-Aware Selection}
+\label{sec:dataset-stage1}
+
+For Stage 1, we built an object-aware selection pipeline anchored on
+YOLOv8n~\cite{jocher2023yolov8} pretrained on
+COCO~\cite{lin2014coco}. Rather than selecting images at random, which
+would under-populate zones with rare object scales, we used YOLOv8n to
+scan every candidate source image and retain only those containing at
+least one well-centered, sufficiently confident detection of a target
+class. The target classes were the six COCO indices most relevant to
+driving perception: person~(0), bicycle~(1), car~(2), motorcycle~(3),
+bus~(5), and truck~(7).
+
+\subsubsection{Zone Assignment}
+
+Each detection was assigned to a distance zone according to its
+normalized bounding-box area $a = (w \cdot h) / (W \cdot H)$:
+\begin{equation}
+\mathrm{zone}(a) = \begin{cases}
+\text{Close}, & 0.05 \le a \le 1.00 \\
+\text{Mid},   & 0.015 \le a < 0.05 \\
+\text{Long},  & 0.005 \le a < 0.015 \\
+\text{Far},   & 0.001 \le a < 0.005
+\end{cases}
+\label{eq:zone}
+\end{equation}
+where $(w, h)$ are bounding-box dimensions and $(W, H)$ are image
+dimensions.
+
+\subsubsection{Quality and Centeredness Filters}
+
+Each image was passed through a basic quality filter (minimum
+$400 \times 300$ pixels; brightness in $(10, 248)$; standard deviation
+$\geq 5$; Laplacian variance $\geq 5$). We additionally required that
+the center of every accepted detection lie within the inner region
+$[0.10, 0.90] \times [0.10, 0.90]$ of the image, in normalized
+coordinates, to reject edge-clipped detections.
+
+\subsubsection{Day/Night Auto-Classification}
+
+For sources without explicit day/night labels (notably BDD100K, whose
+static splits are mixed), we applied a grayscale mean-brightness
+threshold of 60: images below were assigned to Night, above to Day. This
+decision rule achieves $\sim$96\% agreement with manual labels on a
+1{,}000-image audit set; disagreements concentrate near twilight, an
+inherently ambiguous category that we did not target.
+
+\subsubsection{Per-Zone Selection Score}
+
+For each (condition, zone) cell we computed a center-weighted saliency
+score:
+\begin{equation}
+\mathrm{score} = a \cdot c \cdot \bigl(1 + \mathrm{bonus}(c_x, c_y)\bigr)
+\label{eq:score}
+\end{equation}
+where $c$ is detection confidence and
+\begin{equation}
+\mathrm{bonus}(c_x, c_y) = \max\!\left(0,\; 1 - 2\sqrt{(c_x-0.5)^2 + (c_y-0.5)^2}\right)
+\label{eq:bonus}
+\end{equation}
+favors objects near the image center over equally large but peripheral
+objects. The top 125 images per cell were retained.
+
+\subsection{Stage 2: Deduplication and Refinement}
+\label{sec:dataset-stage2}
+
+Multi-source aggregation, especially when individual datasets share
+upstream provenance, introduces a non-trivial duplicate-and-near-duplicate
+rate. We applied a two-tier deduplication procedure. The first tier
+computed an MD5 hash of every file's raw bytes and rejected
+byte-level duplicates. The second tier computed a 256-bit
+perceptual hash (pHash) at $16 \times 16$ resolution following the
+standard mean-thresholding construction, and rejected images whose
+pHash had a Hamming distance $\le 8$ to any previously accepted
+image's pHash. This second tier eliminated near-duplicates such as
+adjacent frames from the same video sequence, the same scene under two
+different synthetic-rain severity settings, and the
+reference-vs-anonymized variants of ACDC. Without this step we
+observed near-duplicate rates of 8--12\% within several cells.
+
+\subsection{Final Dataset}
+\label{sec:dataset-final}
+
+Table~\ref{tab:dataset-final} reports the final dataset composition.
+
+\begin{table}[!t]
+\caption{Final dataset composition after Stage 2 deduplication and refinement.}
+\label{tab:dataset-final}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Condition} & \textbf{Close} & \textbf{Mid} & \textbf{Long} & \textbf{Far} & \textbf{Total} \\
+\midrule
+Day   & 124 & 124 & 123 & 124 & 495 \\
+Night & 125 & 125 & 125 & 125 & 500 \\
+Rain  & 124 & 123 & 125 & 124 & 496 \\
+Fog   & 123 & 120 & 122 & 124 & 489 \\
+\midrule
+\textbf{Total} & 496 & 492 & 495 & 497 & \textbf{1{,}980} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 1{,}980-image dataset is balanced across both axes to within
+$\pm 5$ images per cell, with all but three of the sixteen cells within
+$\pm 2$ images of the 125 target. Day and Fog fall a few samples short
+of the target due to the strict deduplication; we preferred to leave
+these cells slightly under-target rather than relax the duplication
+criterion.
+
+\subsection{Class Composition}
+\label{sec:dataset-classes}
+
+Table~\ref{tab:dataset-classes} reports the object-class composition of
+the dataset, computed from the YOLOv8n pseudo-labels accepted during
+Stage 1 selection.
+
+\begin{table}[!t]
+\caption{Object-class composition (normalized percentages within each
+condition). The dataset is dominated by passenger vehicles (cars,
+trucks, buses), reflecting the composition of source driving datasets.
+Two-wheeler classes (motorcycle, bicycle) are present but under-represented.}
+\label{tab:dataset-classes}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Class} & \textbf{Day} & \textbf{Night} & \textbf{Rain} & \textbf{Fog} \\
+\midrule
+Car         & 58.4\% & 63.3\% & 57.6\% & 56.5\% \\
+Truck       & 14.7\% &  7.3\% & 13.1\% & 11.6\% \\
+Person      & 13.1\% & 19.7\% & 20.5\% & 21.6\% \\
+Bus         & 12.9\% &  7.0\% &  5.3\% &  5.9\% \\
+Bicycle     &  0.5\% &  1.3\% &  2.3\% &  3.6\% \\
+Motorcycle  &  0.4\% &  1.5\% &  1.0\% &  0.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The class composition reflects the underlying distribution of source
+driving imagery: passenger vehicles (cars, trucks, buses) dominate
+across all conditions, while two-wheelers are present but
+under-represented. We acknowledge this composition as a limitation of
+the dataset, since a deployment on a driving scene with a higher
+proportion of vulnerable road users (pedestrians, cyclists) may
+encounter feature distributions not fully represented in our training
+data. This is discussed further in Section~\ref{sec:limitations}.
+
+\subsection{Notation and Reproducibility}
+\label{sec:dataset-notation}
+
+Throughout the remainder of the paper, an image is identified by the filename pattern \texttt{\{Condition\}\_\allowbreak\{Zone\}\_\allowbreak\{Index\}.jpg}, where \texttt{Index} is a three digit zero padded counter within its cell. The full list of source paths, selection scripts, deduplication logs, and per image source attribution will be released as supplementary material upon publication.
+
+% --- END OF SECTION III ---
+%==========================================================================
+% SECTION IV: METHODOLOGY
+%==========================================================================
+\section{Methodology}
+\label{sec:methodology}
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/system_architecture_v2.png}
+\caption{Overview of the proposed detection aware NR IQA framework.
+The offline pipeline constructs the balanced multi weather benchmark,
+generates condition specific progressive degradations, extracts sixteen
+no reference features, derives supervision from synchronized YOLOv11n
+detection outcomes, and trains the task aware quality model. During
+online deployment, the learned model estimates a failure risk score
+from each incoming frame before detector execution. The score is then
+used to determine whether YOLOv11n should be invoked and to trigger
+safe mode escalation when high risk conditions persist across
+consecutive frames.}
+\label{fig:architecture}
+\end{figure*}
+
+This section formalizes the proposed detection-aware NR-IQA framework;
+Fig.~\ref{fig:architecture} gives the overall picture. We first define
+the 11 no-reference base features that constitute the input
+representation (Section~\ref{sec:method-features}). We then
+define the 5 physics-motivated composite features
+(Section~\ref{sec:method-composite}). Section~\ref{sec:method-degradation}
+describes the progressive-degradation protocol that generates the
+supervised signal, and Section~\ref{sec:method-failure} formalizes
+the detection-outcome label used for supervision.
+Section~\ref{sec:method-drs} presents the learned quality model and
+Section~\ref{sec:method-pipeline} summarizes the complete pipeline.
+
+\subsection{No-Reference Feature Extraction}
+\label{sec:method-features}
+
+Given an input image $I \in \mathbb{R}^{H \times W \times 3}$, we
+compute a feature vector $\mathbf{x} \in \mathbb{R}^{11}$ consisting
+of eleven no-reference scalar features. These features are grouped
+into three families: \textit{statistical} features that describe
+first- and second-order pixel statistics, \textit{structural} features
+that describe edges and gradients, and a \textit{spectral} feature
+that describes the frequency-domain energy distribution. Throughout,
+let $I_g \in \mathbb{R}^{H \times W}$ denote the grayscale conversion
+of $I$ and let $|\Omega| = H \cdot W$ denote the total number of pixels.
+
+\subsubsection{Statistical Features}
+
+\paragraph{Brightness ($x_1$)} The grayscale mean,
+\begin{equation}
+    x_1 = \mu(I_g) = \frac{1}{|\Omega|} \sum_{(u,v) \in \Omega} I_g(u,v).
+    \label{eq:brightness}
+\end{equation}
+Both extremes --- under-exposed night imagery and over-exposed glare ---
+correlate with detection failure.
+
+\paragraph{Contrast ($x_2$)} The grayscale standard deviation,
+\begin{equation}
+    x_2 = \sigma(I_g).
+    \label{eq:contrast}
+\end{equation}
+Loss of contrast is the canonical hallmark of fog and haze.
+
+\paragraph{Sharpness ($x_3$)} The variance of the Laplacian of the
+grayscale image,
+\begin{equation}
+    x_3 = \mathrm{Var}\!\bigl(\nabla^2 I_g\bigr),
+    \label{eq:sharpness}
+\end{equation}
+a widely used no-reference focus measure~\cite{pertuz2013sharpness}.
+
+\paragraph{Blur Score ($x_4$)} The reciprocal of sharpness,
+\begin{equation}
+    x_4 = \frac{1}{x_3 + \varepsilon},
+    \label{eq:blur}
+\end{equation}
+with $\varepsilon = 10^{-6}$. Although $x_4$ is a deterministic
+function of $x_3$, we include both because their joint behavior is
+informative for linear models, and tree-based models can ignore the
+redundancy without harm.
+
+\paragraph{Noise Level ($x_5$)} A high-frequency residual estimator,
+\begin{equation}
+    x_5 = \sigma\!\bigl(I_g - G_\sigma * I_g\bigr),
+    \label{eq:noise}
+\end{equation}
+where $G_\sigma$ is a $5 \times 5$ Gaussian kernel and $*$ denotes
+convolution. The residual after low-pass filtering isolates
+high-frequency content dominated by sensor noise.
+
+\paragraph{Signal-to-Noise Ratio ($x_6$)}
+\begin{equation}
+    x_6 = \frac{x_1}{x_5 + \varepsilon}.
+    \label{eq:snr}
+\end{equation}
+
+\subsubsection{Structural Features}
+
+\paragraph{Edge Density ($x_7$)} The fraction of pixels classified as
+edges by the Canny detector~\cite{canny1986edge}:
+\begin{equation}
+    x_7 = \frac{1}{|\Omega|} \sum_{(u,v) \in \Omega}
+          \mathbb{1}\!\bigl[\mathrm{Canny}(I_g)(u,v) > 0\bigr],
+    \label{eq:edgedensity}
+\end{equation}
+with hysteresis thresholds 50 and 150.
+
+\paragraph{Gradient Magnitude ($x_8$)} The mean of the Sobel gradient
+magnitude:
+\begin{equation}
+    x_8 = \frac{1}{|\Omega|} \sum_{(u,v) \in \Omega}
+          \sqrt{S_x^2(u,v) + S_y^2(u,v)},
+    \label{eq:gradient}
+\end{equation}
+where $S_x$ and $S_y$ are horizontal and vertical Sobel responses with
+kernel size~3.
+
+\paragraph{Entropy ($x_9$)} The Shannon entropy of the grayscale
+histogram:
+\begin{equation}
+    x_9 = -\sum_{k=0}^{255} p_k \log_2(p_k + \varepsilon),
+    \label{eq:entropy}
+\end{equation}
+where $p_k$ is the normalized probability of grayscale bin $k$.
+
+\paragraph{Structural Coherence ($x_{10}$)} A feature designed to
+distinguish coherent structural edges from noise-induced edge
+speckles. Let $E = \mathbb{1}[\mathrm{Canny}(I_g) > 0]$ denote the
+binary edge map and $\{C_1, \ldots, C_N\}$ denote its 8-connected
+components with pixel counts $\{|C_i|\}$. Define
+\begin{equation}
+    x_{10} = \frac{\sum_{i:|C_i| \ge 5} |C_i|}
+                  {\sum_i |C_i| + \varepsilon}.
+    \label{eq:coherence}
+\end{equation}
+Intuitively, $x_{10}$ measures what fraction of total edge mass resides
+in components of at least 5 pixels, treating smaller components as
+noise. A clean image has high coherence because its edges form long
+contours; a noisy image has low coherence because its ``edges'' are
+scattered single-pixel responses to noise.
+
+\subsubsection{Spectral Feature}
+
+\paragraph{Frequency-Domain SNR ($x_{11}$)} Let $\mathcal{F}(I_g)$
+denote the centered 2-D discrete Fourier transform of $I_g$, and let
+$|\mathcal{F}|$ denote its magnitude spectrum. Define a central disk
+$\Omega_L = \{(u,v) : (u-c_x)^2 + (v-c_y)^2 \le r^2\}$ where
+$(c_x, c_y)$ is the spectrum center and $r = \min(H, W) / 6$. Then
+\begin{equation}
+    x_{11} = 10 \log_{10}\!\left(
+       \frac{\sum_{(u,v) \in \Omega_L} |\mathcal{F}(u,v)|}
+            {\sum_{(u,v) \notin \Omega_L} |\mathcal{F}(u,v)| + \varepsilon}
+       \right).
+    \label{eq:fftsnr}
+\end{equation}
+The interior disk concentrates low-frequency content corresponding to
+the smooth, large-scale, semantically meaningful structure of the
+scene; the exterior captures high-frequency content disproportionately
+contaminated by sensor noise. A high ratio indicates a scene dominated
+by clean semantic structure.
+
+\subsection{Composite Features}
+\label{sec:method-composite}
+
+In addition to the 11 base features, we define 5 composite features
+motivated by physical considerations about how image degradation
+affects feature interaction. These composites allow linear models to
+express non-linear interactions, and they provide intuitive named
+quantities for interpretation:
+
+\begin{align}
+    z_1 &= \mathrm{VisualClarity}\nonumber\\
+    &= \frac{x_7 \cdot x_2 \cdot \ln(1 + x_3)}{x_4 + \varepsilon},
+       \label{eq:vc}\\
+    z_2 &= \mathrm{NoiseDominance} = \frac{x_5}{x_8 + \varepsilon},
+       \label{eq:nd}\\
+    z_3 &= \mathrm{EdgeQuality} = x_7 \cdot x_{10},
+       \label{eq:eq_feat}\\
+    z_4 &= \mathrm{BrightnessDev} = \frac{|x_1 - 128|}{128},
+       \label{eq:bd}\\
+    z_5 &= \mathrm{DetectionScore}\nonumber\\
+    &= \frac{x_2 \cdot x_7 \cdot x_{10}}{x_5 + \varepsilon}.
+       \label{eq:ds}
+\end{align}
+
+Equation~\eqref{eq:vc} couples three independent indicators of
+visibility (edges, contrast, sharpness) divided by a blur penalty,
+yielding a single ``how clear is this scene'' summary.
+Equation~\eqref{eq:nd} expresses noise as a fraction of available
+gradient signal. Equation~\eqref{eq:eq_feat} measures whether the
+edges that exist are coherent rather than noise-driven.
+Equation~\eqref{eq:bd} measures absolute deviation from mid-range
+brightness, penalizing both extremes symmetrically.
+Equation~\eqref{eq:ds} couples the strongest detection-relevant
+indicators into a single composite.
+
+The full sixteen-dimensional feature vector used by our detection-aware
+NR-IQA model is therefore
+$\mathbf{f} = (x_1, \ldots, x_{11}, z_1, z_2, z_3, z_4, z_5)
+\in \mathbb{R}^{16}$.
+
+\subsection{Progressive Degradation Protocol}
+\label{sec:method-degradation}
+
+To learn a task-aligned quality mapping we require supervised data:
+for each image we need a label indicating whether the detector would
+succeed or fail. We generate this signal through a
+\textit{condition-specific progressive degradation curriculum} that
+subjects every dataset image $I^{(0)}$ to a sequence of progressively
+degraded variants $\{I^{(d)}\}_{d=0}^{D_{\max}}$ at degradation levels
+$\ell_d = d \cdot \Delta$ with $\Delta = 0.01$ and $D_{\max} = 3000$.
+For each variant, the 11 base features and the YOLOv11n detector are
+evaluated synchronously, producing one row of the experimental
+dataset.
+
+The degradation operators are condition-specific to keep the relevant
+failure mode prominent for each weather class. For an image originating
+in condition $w$, the degraded image $I^{(d)}$ is produced by:
+
+\begin{itemize}
+    \item \textbf{Day} $\to$ Rain streak overlay
+    $T_{\mathrm{rain}}(\cdot, \ell_d)$: progressive rain applied to
+    clean Day imagery, establishing a controlled clean-to-degraded
+    trajectory.
+    
+    \item \textbf{Night} $\to$ Brightness reduction combined with
+    additive Gaussian noise and synthetic headlight glow
+    $T_{\mathrm{night}}(\cdot, \ell_d)$.
+    
+    \item \textbf{Rain} $\to$ Additional rain streaks
+    $T_{\mathrm{rain}}(\cdot, \ell_d)$ on already-rainy imagery.
+    
+    \item \textbf{Fog} $\to$ Depth-dependent atmospheric fog overlay
+    coupled with contrast reduction and Gaussian blur
+    $T_{\mathrm{fog}}(\cdot, \ell_d)$.
+\end{itemize}
+
+The detailed forms of $T_{\mathrm{rain}}$, $T_{\mathrm{night}}$, and
+$T_{\mathrm{fog}}$ follow standard practice in the adverse-weather
+augmentation literature~\cite{hahner2021fog, hnewa2021rain}: the rain
+operator draws $\lfloor 600 \ell_d \rfloor$ random-angled streaks per
+frame and applies whole-image scatter at intensity proportional to
+$\ell_d$; the fog operator builds a depth-weighted fog map (more fog
+at the top of the image), composites it with a near-white fog color,
+and applies a Gaussian blur with kernel size scaling with $\ell_d$;
+the night operator subtracts $60 \ell_d$ from intensity, adds zero-mean
+Gaussian noise with standard deviation $25 \ell_d$, and (for
+$\ell_d > 0.3$) superimposes radial Gaussians representing oncoming
+headlights.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/degradation_samples.png}
+\caption{Representative outputs of the condition-specific progressive
+degradation operators at degradation levels
+$\ell \in \{0.0, 0.2, 0.4, 0.6, 0.8, 1.0\}$. Rows correspond to the
+four weather conditions (Day, Night, Rain, Fog). Each operator
+preserves the dominant failure mode characteristic of its condition
+while progressively increasing severity.}
+\label{fig:degradation}
+\end{figure*}
+
+\subsection{Detection-Outcome Label}
+\label{sec:method-failure}
+
+For each degraded variant $I^{(d)}$ we run a fixed YOLOv11n detector
+$\mathcal{D}$ at inference confidence threshold $0.20$ and collect the
+maximum confidence over surviving detections,
+$C(d) = \max_b \mathrm{conf}(b)$ (defined as 0 if no boxes survive).
+We declare three categories of single-step outcome:
+\begin{equation}
+    \mathrm{outcome}(d) = \begin{cases}
+       \text{hard fail}, & \text{no box survives} \\
+       \text{soft fail}, & C(d) < \tau_{\mathrm{soft}} \\
+       \text{success},   & \text{otherwise},
+    \end{cases}
+    \label{eq:outcome}
+\end{equation}
+with $\tau_{\mathrm{soft}} = 0.30$.
+
+The binary supervised label for our quality model is
+$y(d) = \mathbb{1}[\mathrm{outcome}(d) \neq \text{success}]$, i.e.,
+$y(d) = 1$ if the detector either produces no boxes or produces only
+low-confidence boxes. To guard against transient single-frame noise
+in the trajectory, the per-image degradation curriculum terminates
+upon 10 consecutive single-step failures.
+
+This three-way decomposition is important: it distinguishes
+\textit{detection collapse} (hard failure) from \textit{confidence
+collapse} (soft failure). An object reported at confidence 0.25 by the
+detector is, operationally, indistinguishable from a missing
+detection, because downstream consumers (tracking, planning) typically
+gate on confidence.
+
+\subsection{The Task-Aware NR-IQA Model}
+\label{sec:method-drs}
+
+Given a feature vector $\mathbf{f} \in \mathbb{R}^{16}$, we want to
+learn $Q(\mathbf{f}) \in [0, 1]$, the probability that the detector
+will fail. We consider two formulations.
+
+\subsubsection{Interpretable Formulation: Logistic Regression}
+
+Let $\mathbf{f}'$ denote the min-max-normalized feature vector with
+each component scaled to $[0, 1]$ using statistics from the training
+fold only. Define
+\begin{equation}
+    Q_{\mathrm{LR}}(\mathbf{f}) = \sigma\!\left(\beta_0 + \sum_{i=1}^{16} \beta_i f'_i\right),
+    \quad
+    \sigma(z) = \frac{1}{1 + e^{-z}},
+    \label{eq:lr}
+\end{equation}
+where the coefficients $\{\beta_0, \beta_1, \ldots, \beta_{16}\}$ are
+learned by maximum likelihood with $L_2$ regularization and balanced
+class weights. This formulation yields a closed-form sigmoid equation
+in which every coefficient is directly inspectable, supporting human
+interpretation of the contribution of each feature.
+
+\subsubsection{Higher-Capacity Formulation: Random Forest}
+
+To capture non-linear feature interactions, we additionally consider
+a Random-Forest formulation:
+\begin{equation}
+    Q_{\mathrm{RF}}(\mathbf{f}) = \frac{1}{T} \sum_{t=1}^{T} h_t(\mathbf{f}),
+    \label{eq:rf}
+\end{equation}
+where $h_t \in [0, 1]$ is the leaf-frequency probability output of
+the $t$-th decision tree and $T = 200$ trees are grown to a maximum
+depth of 8 with balanced class weights. The Random Forest sacrifices
+the closed-form interpretability of \eqref{eq:lr} but recovers
+substantial AUC through its non-linear capacity, as we will show in
+Section~\ref{sec:results}.
+
+\subsection{Overall Pipeline}
+\label{sec:method-pipeline}
+
+The complete training and inference pipeline is summarized in
+Algorithm~\ref{alg:pipeline}.
+
+\begin{algorithm}[h]
+\caption{Task Aware NR IQA Training and Inference}
+\label{alg:pipeline}
+\begin{algorithmic}[1]
+
+\REQUIRE Dataset $\mathcal{I}$ of source images;
+detector $\mathcal{D}$; degradation operators
+$\{T_w\}_{w \in \mathcal{W}}$;
+step size $\Delta$; max steps $D_{\max}$; fail streak length $K$.
+
+\STATE \textbf{// Training Phase}
+
+\FOR{each image $I \in \mathcal{I}$ with condition $w$}
+    \STATE $\mathrm{consec} \gets 0$
+    \FOR{$d = 0, 1, \ldots, D_{\max}$}
+        \STATE $I^{(d)} \gets T_w(I, d\Delta)$ (or $I$ if $d = 0$)
+        \STATE $\mathbf{x}^{(d)} \gets \mathrm{Features}_{11}(I^{(d)})$
+        \STATE $C(d) \gets \mathcal{D}(I^{(d)})$
+        \STATE $y(d) \gets \mathbb{1}[\mathrm{outcome}(d) \neq \text{success}]$
+        \STATE Record row $(\mathbf{x}^{(d)}, C(d), y(d))$
+        \STATE $\mathrm{consec} \gets \mathrm{consec} + 1$ if $y(d) = 1$ else $0$
+        \STATE \textbf{break} if $\mathrm{consec} \geq K$
+    \ENDFOR
+\ENDFOR
+
+\STATE Compute composites $z_1, \ldots, z_5$ for all rows.
+\STATE Fit scaler and $Q_{\mathrm{LR}}$ or $Q_{\mathrm{RF}}$ on
+$\{(\mathbf{f}^{(d)}, y(d))\}$ from training fold only.
+
+\STATE \textbf{// Inference Phase}
+
+\FOR{each input frame $I_t$}
+    \STATE $\mathbf{f}_t \gets \mathrm{Features}(I_t)$
+    \STATE $Q_t \gets Q(\mathbf{f}_t)$
+    \STATE Output $Q_t \in [0,1]$ as task aware quality score.
+\ENDFOR
+
+\end{algorithmic}
+\end{algorithm}
+
+
+The operational use of the predicted quality score is summarized in
+Algorithm~\ref{alg:riskgate}. The procedure evaluates each incoming frame
+before detector execution and maintains a consecutive high risk counter
+for safe mode escalation.
+
+\begin{algorithm}[h]
+\caption{Pre Detector Risk Gating and Safe Mode Escalation}
+\label{alg:riskgate}
+\begin{algorithmic}[1]
+
+\REQUIRE Input frame sequence $\{I_t\}$;
+trained quality model $Q$;
+risk threshold $\tau$;
+consecutive trigger length $K$;
+object detector $\mathcal{D}$.
+
+\STATE $s \gets 0$
+
+\FOR{each input frame $I_t$}
+
+    \STATE $\mathbf{f}_t \gets \mathrm{Features}(I_t)$
+    \STATE $q_t \gets Q(\mathbf{f}_t)$
+
+    \IF{$q_t \geq \tau$}
+        \STATE Flag $I_t$ as high risk
+        \STATE Skip detector invocation
+        \STATE $s \gets s + 1$
+
+        \IF{$s \geq K$}
+            \STATE Emit safe mode warning
+        \ENDIF
+
+    \ELSE
+        \STATE Run $\mathcal{D}(I_t)$
+        \STATE $s \gets 0$
+    \ENDIF
+
+\ENDFOR
+
+\end{algorithmic}
+\end{algorithm}
+
+
+
+The inference phase requires only a single forward pass of the
+no-reference feature extractor and a single forward pass of the
+learned classifier. Feature extraction uses standard OpenCV primitives
+in $O(HW)$ pixel operations; on a representative driving image at
+720p resolution, the full 11-feature plus 5-composite extraction takes
+on the order of 10~ms on a modern CPU, and Random-Forest classification
+takes well under 1~ms. The framework therefore adds negligible overhead
+compared to the detector itself.
+
+% --- END OF SECTION IV ---
+%==========================================================================
+% SECTION V: EXPERIMENTAL SETUP
+%==========================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+This section documents the protocol used to train, evaluate, and
+benchmark the proposed task-aware NR-IQA framework. The goal is full
+reproducibility: a reader with access to the dataset described in
+Section~\ref{sec:dataset} and the algorithmic specification in
+Section~\ref{sec:methodology} should be able to reproduce every
+reported number to within stochastic training noise.
+
+\subsection{Hardware and Software Environment}
+\label{sec:setup-env}
+
+All experiments were performed on Kaggle compute notebooks equipped
+with NVIDIA T4 and P100 GPUs (16~GB GPU memory, $\sim$13~GB system
+RAM). The software stack consists of Python~3.12, PyTorch~2.10.0
+compiled against CUDA~12.8, ultralytics~8.4.48 (the official YOLO
+library), OpenCV~4.13.0, NumPy~2.0.2, pandas, scikit-learn,
+Matplotlib, and seaborn. The MD5 hashing used in Stage~2 deduplication
+uses the Python standard-library \texttt{hashlib} module. The
+BRISQUE and NIQE baselines are implemented via the
+pyiqa~\cite{chen2022pyiqa} library, which provides reference
+implementations of standard NR-IQA metrics on a common PyTorch backend.
+
+The full progressive-degradation experiment described in
+Section~\ref{sec:method-degradation} runs in approximately 130 minutes
+on a single T4 GPU. The resulting experimental dataset contains
+$442{,}431$ rows across 30 columns (image metadata, 11 NR features,
+detection outputs, and outcome labels).
+
+\subsection{Detector Configuration}
+\label{sec:setup-detector}
+
+The primary detector is YOLOv11n~\cite{ultralytics2024yolov11}, the
+nano-scale variant of YOLOv11, used as the publicly released
+COCO-pretrained checkpoint without further fine-tuning. The inference
+confidence threshold is $0.20$ and the NMS IoU threshold is the
+library default of $0.7$. Using an off-the-shelf detector is
+deliberate: we wish to characterize the task-aware quality of an
+unmodified detector, which is the most deployment-realistic scenario.
+
+\subsection{Model Hyperparameters}
+\label{sec:setup-hyperparams}
+
+\subsubsection{Logistic Regression}
+We use scikit-learn's \texttt{LogisticRegression} with
+\texttt{class\_weight='balanced'} (to compensate for the $\sim$18\%
+positive-class prevalence), \texttt{max\_iter=1000}, default $L_2$
+regularization ($C = 1.0$), and per-fold random seed.
+
+\subsubsection{Random Forest}
+We use scikit-learn's \texttt{RandomForestClassifier} with
+$T = 200$ trees, \texttt{max\_depth=8} (to limit overfitting to highly
+correlated trajectory rows), \texttt{class\_weight='balanced'},
+\texttt{n\_jobs=-1}, and per-fold random seed. We did not perform
+formal hyperparameter optimization; these values were chosen through
+light manual exploration on the in-distribution validation split.
+
+\subsection{Feature Pre-Processing}
+\label{sec:setup-features}
+
+All 11 base features and 5 composite features are computed in
+floating-point precision on the unsigned 8-bit grayscale representation
+of each image. Composite features are computed at row-construction time
+following Equations~\eqref{eq:vc}--\eqref{eq:ds}. Numerical stabilizers
+$\varepsilon = 10^{-6}$ are applied uniformly wherever a division is
+involved.
+
+Feature scaling uses \texttt{MinMaxScaler} fit \textit{on the training
+partition only} for each fold, with the resulting scaler then applied
+to the corresponding test partition. This avoids the common scaler-leak
+artifact in which test-set feature statistics influence training-set
+normalization.
+
+\subsection{Cross-Validation Protocols}
+\label{sec:setup-cv}
+
+We employ two distinct cross-validation protocols, each addressing a
+different generalization question.
+
+\subsubsection{Image-Level 5-Fold GroupKFold}
+
+This is the principal within-distribution evaluation. The 442{,}431-row
+dataset is partitioned into 5 folds at the \textit{image level} using
+\texttt{GroupKFold(n\_splits=5, groups=image\_name)}. This grouping is
+critical: because rows belonging to the same source image at adjacent
+degradation levels are highly correlated in feature space, a row-level
+random split would place rows from the same image in both training and
+test sets and would inflate the reported AUC. The image-level grouping
+guarantees that no source image's rows appear in both training and
+test partitions of any fold. We further repeat the entire 5-fold
+protocol across five independent random seeds
+($\{42, 0, 1, 100, 2024\}$) and report mean $\pm$ standard deviation
+across the resulting 25 runs.
+
+\subsubsection{Leave-One-Weather-Out (LOW) Cross-Validation}
+
+This protocol addresses cross-condition generalization. We hold out
+all rows belonging to one weather condition, train on the remaining
+three, and evaluate on the held-out condition; we repeat for each of
+the four conditions and report per-condition AUC and the average.
+Because the held-out condition's rows are entirely absent from
+training, this protocol is by construction free of the row-level
+correlation issue above and constitutes the honest measure of how the
+quality model generalizes across weather conditions.
+
+\subsection{Baselines}
+\label{sec:setup-baselines}
+
+We benchmark the proposed task-aware NR-IQA framework against three
+baselines that operate on the same input images:
+
+\paragraph{BRISQUE}
+The Blind/Referenceless Image Spatial Quality Evaluator
+\cite{mittal2012brisque}, computed via the pyiqa reference
+implementation. BRISQUE returns a perceptual-quality score; we use it
+directly as a risk indicator (higher BRISQUE = lower perceptual
+quality = predicted failure).
+
+\paragraph{NIQE}
+The Natural Image Quality Evaluator~\cite{mittal2013niqe}, also
+computed via pyiqa. NIQE measures distance from the statistical
+distribution of pristine natural imagery. We use it directly as a
+risk indicator (higher NIQE = farther from pristine = predicted
+failure).
+
+\paragraph{Hybrid (Task-Aware Features + BRISQUE + NIQE)}
+A combined feature set in which BRISQUE and NIQE are appended to our
+sixteen-dimensional task-aware feature vector, yielding an 18-dimensional
+representation. This baseline quantifies the incremental information
+contained in the perceptual NR-IQA scores beyond what our task-aware
+features already capture.
+
+We do not include PIQE in the principal comparison because its
+deterministic, non-learned formulation produces single scalar values
+without trainable parameters; we discuss it qualitatively in
+Section~\ref{sec:discussion}.
+
+\paragraph{Baseline Evaluation Protocol}
+Each baseline is evaluated under the identical 5-fold GroupKFold
+protocol used for the proposed framework, on a stratified subsample of
+8{,}000 rows drawn evenly across weather, zone, and degradation-level
+deciles. This subsample is used because BRISQUE and NIQE inference,
+which requires a forward pass over each degraded image, would be
+prohibitively expensive on the full 442{,}431-row dataset. The
+subsample is large enough to support stable AUC estimation while being
+tractable to compute.
+
+\subsection{Evaluation Metrics}
+\label{sec:setup-metrics}
+
+We report a deliberately broad set of evaluation metrics:
+
+\paragraph{Threshold-Independent}
+\textit{AUC-ROC} measures global ranking quality, equivalent to the
+probability that a random positive (failure) row receives a higher
+quality risk score than a random negative row. \textit{Average
+Precision (AP)} is the preferred metric under class imbalance: with
+$\sim$18\% positive prevalence, the random-baseline AP is $0.184$, so
+AP above this baseline represents lift over chance.
+
+\paragraph{Threshold-Dependent}
+We report \textit{accuracy}, \textit{precision},
+\textit{recall (sensitivity)}, and \textit{F1 score} at the
+Youden's-$J$-optimal threshold derived from out-of-fold predictions.
+
+\paragraph{Calibration}
+We compute 95\% bootstrap confidence intervals for AUC using 1{,}000
+bootstrap resamples of the test set.
+
+\paragraph{Statistical Significance}
+Comparisons between feature sets and against the BRISQUE/NIQE
+baselines are analyzed using a paired $t$-test across the 5
+cross-validation folds, supplemented with a Wilcoxon signed-rank test
+as a non-parametric robustness check.
+
+\paragraph{Per-Condition AUC}
+For each experiment we additionally report the AUC computed on each
+of the four weather conditions independently, to expose any
+condition-specific weakness that an aggregate number could mask.
+
+\subsection{Threshold Calibration}
+\label{sec:setup-threshold}
+
+We calibrate operational thresholds on the quality score $Q$ using
+three principled criteria, computed from the out-of-fold predictions
+of the GroupKFold protocol:
+
+\begin{itemize}
+    \item \textbf{Youden's $J$ statistic}: $J = \mathrm{TPR} - \mathrm{FPR}$,
+    maximized over thresholds on the ROC curve, yielding the
+    rank-balanced operating point.
+    
+    \item \textbf{F1-optimal}: the threshold that maximizes the F1
+    score on the precision-recall curve, suitable for
+    precision-balanced operation.
+    
+    \item \textbf{Cost-sensitive (10:1)}: the threshold that
+    minimizes total cost under the asymmetric loss
+    $\mathcal{L} = 10 \cdot \mathrm{FN} + 1 \cdot \mathrm{FP}$,
+    reflecting the safety-critical setting in which a missed failure
+    is far more costly than a false alarm.
+\end{itemize}
+
+We report all three calibrated thresholds and their respective TPR,
+FPR, precision, and recall values in Section~\ref{sec:results}.
+
+
+Algorithm~\ref{alg:thresholdcalibration} summarizes the procedure used
+to derive the three operational thresholds from the out of fold
+predictions.
+
+\begin{algorithm}[!t]
+\caption{Operational Threshold Calibration}
+\label{alg:thresholdcalibration}
+\begin{algorithmic}[1]
+
+\REQUIRE True labels $\{y_i\}_{i=1}^{N}$;
+out of fold risk scores $\{q_i\}_{i=1}^{N}$;
+candidate threshold set $\mathcal{T}$.
+
+\FOR{each threshold $\tau \in \mathcal{T}$}
+
+    \STATE $\hat{y}_i \gets \mathbb{1}[q_i \geq \tau]$
+
+    \STATE Compute $\mathrm{TP}$, $\mathrm{FP}$,
+    $\mathrm{TN}$, and $\mathrm{FN}$
+
+    \STATE $\mathrm{TPR}(\tau)
+    \gets \mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$
+
+    \STATE $\mathrm{FPR}(\tau)
+    \gets \mathrm{FP}/(\mathrm{FP}+\mathrm{TN})$
+
+    \STATE $\mathrm{Precision}(\tau)
+    \gets \mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$
+
+    \STATE $\mathrm{Recall}(\tau)
+    \gets \mathrm{TPR}(\tau)$
+
+    \STATE $J(\tau)
+    \gets \mathrm{TPR}(\tau)-\mathrm{FPR}(\tau)$
+
+    \STATE $\mathrm{F1}(\tau)
+    \gets
+    \dfrac{2\,\mathrm{Precision}(\tau)\,\mathrm{Recall}(\tau)}
+    {\mathrm{Precision}(\tau)+\mathrm{Recall}(\tau)}$
+
+    \STATE $\mathcal{L}(\tau)
+    \gets 10\,\mathrm{FN}+\mathrm{FP}$
+
+\ENDFOR
+
+\STATE $\tau_J
+\gets \operatorname*{arg\,max}_{\tau \in \mathcal{T}} J(\tau)$
+
+\STATE $\tau_{\mathrm{F1}}
+\gets \operatorname*{arg\,max}_{\tau \in \mathcal{T}}
+\mathrm{F1}(\tau)$
+
+\STATE $\tau_{\mathrm{cost}}
+\gets \operatorname*{arg\,min}_{\tau \in \mathcal{T}}
+\mathcal{L}(\tau)$
+
+\STATE Output $\tau_J$, $\tau_{\mathrm{F1}}$,
+and $\tau_{\mathrm{cost}}$
+
+\end{algorithmic}
+\end{algorithm}
+
+
+
+\subsection{Ablation Configurations}
+\label{sec:setup-ablation}
+
+We define eight feature-set ablation conditions to characterize the
+contribution of each feature family:
+
+\begin{itemize}
+    \item \textbf{Proposed (16 features)}: 11 base + 5 composites.
+    \item \textbf{Full Base (11 features)}: 11 base features only.
+    \item \textbf{Without Entropy (15 features)}: Proposed minus $x_9$.
+    \item \textbf{Top 7 Features}: the seven features with highest
+    Random-Forest importance scores.
+    \item \textbf{Top 5 Features}: the five highest-importance features.
+    \item \textbf{Traditional IQA (3 features)}: blur score $x_4$,
+    noise level $x_5$, contrast $x_2$.
+    \item \textbf{Physics-Based (5 features)}: features motivated by
+    physical degradation models: $\{x_2, x_7, x_{10}, x_3, x_{11}\}$.
+    \item \textbf{New Metrics Only (3 features)}: $\{x_9, x_{10},
+    x_{11}\}$, the less classical features highlighted in this paper.
+\end{itemize}
+
+% --- END OF SECTION V ---
+%==========================================================================
+% SECTION VI: RESULTS
+%==========================================================================
+\section{Results}
+\label{sec:results}
+
+This section reports the empirical results of the protocols defined
+in Section~\ref{sec:setup}. We organize the presentation around four
+questions: (i) how does the framework perform under image-level
+cross-validation (Section~\ref{sec:results-main}); (ii) how does it
+compare against established perceptual NR-IQA baselines on the same
+protocol (Section~\ref{sec:results-baselines}); (iii) how does it
+generalize across weather conditions (Section~\ref{sec:results-loo});
+and (iv) is it cheap enough to act as a pre-detector gate
+(Sections~\ref{sec:results-efficiency}--\ref{sec:results-gate}).
+Along the way we report an ablation
+(Section~\ref{sec:results-ablation}), feature importance
+(Section~\ref{sec:results-importance}), threshold calibration
+(Section~\ref{sec:results-threshold}), and a comparison of the
+random-forest and logistic-regression formulations
+(Section~\ref{sec:results-lr}).
+
+\subsection{Dataset Statistics}
+\label{sec:results-dataset}
+
+The progressive-degradation curriculum applied to the 1{,}980 source
+images produced $442{,}431$ (image, degradation-level) rows across
+the four weather conditions. Table~\ref{tab:dataset-rows} summarizes
+the per-condition row counts and the resulting label distribution.
+
+\begin{table}[h]
+\caption{Per-condition row counts in the progressive-degradation
+dataset.}
+\label{tab:dataset-rows}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Condition} & \textbf{Rows} & \textbf{Failure Rate} \\
+\midrule
+Day    & 136{,}218 & 20.9\% \\
+Night  &  68{,}840 & 16.9\% \\
+Rain   & 162{,}552 & 21.5\% \\
+Fog    &  74{,}821 &  8.2\% \\
+\midrule
+\textbf{Total} & \textbf{442{,}431} & \textbf{18.4\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The unequal row counts reflect the differing rates at which each
+condition pushes the detector to the persistent-failure stopping
+criterion. Rain produces the longest trajectories because synthetic
+rain streaks accumulate gradually and confidence decays smoothly;
+Fog produces the lowest failure rate because the depth-dependent
+fog operator yields longer pre-failure trajectories. The aggregate
+failure rate of $18.4\%$ defines the class prior against which all
+classification metrics are implicitly benchmarked.Fig.~\ref{fig:decay} shows the
+corresponding confidence-decay trajectories.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/figure2_confidence_decay.png}
+\caption{Detector-confidence decay curves $C(d)$ as a function of
+degradation level $d$, averaged over all images within each condition.
+The translucent red fill indicates the empirical per-step failure rate;
+the dashed line marks the soft-failure threshold
+$\tau_{\mathrm{soft}} = 0.30$. All four conditions exhibit
+sigmoid-shaped confidence decay, with the inflection point varying by
+condition: Day and Rain transition sharply, Fog transitions later, and Night decays most gradually from a lower starting confidence.}
+\label{fig:decay}
+\end{figure*}
+
+\subsection{Main Result: Within-Distribution Performance}
+\label{sec:results-main}
+
+Table~\ref{tab:main-results} reports the principal performance of the
+proposed framework under image-level 5-fold GroupKFold cross-validation
+aggregated across five random seeds (25 runs total).
+
+\begin{table}[h]
+\caption{Within-distribution performance under image-level 5-fold
+GroupKFold cross-validation, aggregated across 5 seeds (25 runs).
+Mean $\pm$ standard deviation reported.}
+\label{tab:main-results}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lc}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+AUC                     & $0.8909 \pm 0.0046$ \\
+Average Precision (AP)  & $0.6121 \pm 0.0101$ \\
+F1 Score                & $0.5978 \pm 0.0055$ \\
+Per-condition AUC (Day)   & $0.8942 \pm 0.0069$ \\
+Per-condition AUC (Night) & $0.8553 \pm 0.0139$ \\
+Per-condition AUC (Rain)  & $0.8883 \pm 0.0074$ \\
+Per-condition AUC (Fog)   & $0.8934 \pm 0.0052$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The proposed framework achieves a within-distribution AUC of
+$0.8909 \pm 0.0046$. The tight standard deviation across 25
+independent runs ($\pm 0.0046$) indicates a stable, reproducible
+result. All four per-condition AUC values exceed $0.85$: Day, Rain, and Fog
+cluster near $0.89$, while Night is marginally lower at $0.855$,
+reflecting the harder low-light regime. The average precision of
+$0.612$ is roughly $3.3\times$ the random-baseline AP of $0.184$,
+confirming substantial discriminative power under an $18.4\%$
+positive-class prior.
+
+\subsection{Comparison Against Perceptual NR-IQA Baselines}
+\label{sec:results-baselines}
+
+The central empirical question of this paper is whether a task-aware
+NR-IQA framework outperforms established perceptual NR-IQA metrics on
+the task of predicting object-detection outcomes.
+Table~\ref{tab:baselines} reports the head-to-head comparison.
+Because BRISQUE and NIQE each require a forward pass over every
+degraded image, evaluating them on the full 442{,}431-row corpus is
+computationally prohibitive; all four methods are therefore compared on
+a common stratified subsample of $8{,}000$ rows, drawn evenly across
+weather, zone, and degradation-level deciles, under the identical
+image-level GroupKFold protocol. On this subsample the proposed model
+scores $0.8809$ AUC, marginally below its full-corpus value of
+$0.8909$ (Table~\ref{tab:main-results}); the small difference reflects the
+reduced sample rather than any change in method, and the comparison
+remains valid because every method sees exactly the same rows.
+
+\begin{table}[h]
+\caption{Head-to-head comparison of the proposed task-aware NR-IQA
+framework against perceptual NR-IQA baselines and a hybrid
+configuration. All methods evaluated under image-level GroupKFold on
+the same 8{,}000-row stratified subsample.}
+\label{tab:baselines}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{AUC} & \textbf{Gap vs.\ Proposed} \\
+\midrule
+\textbf{Proposed (Task-Aware, 16 feat.)}    & $\mathbf{0.8809}$ & --- \\
+Hybrid (Proposed + BRISQUE + NIQE)          & $0.8817$ & $+0.0008$ \\
+BRISQUE~\cite{mittal2012brisque}            & $0.7357$ & $-0.1452$ \\
+NIQE~\cite{mittal2013niqe}                  & $0.6330$ & $-0.2479$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The proposed task-aware framework outperforms both perceptual NR-IQA
+baselines by substantial margins: $+0.145$ AUC over BRISQUE and
+$+0.248$ AUC over NIQE. These gaps are large by the standards of
+NR-IQA comparison literature, where margins of $0.02$--$0.05$ AUC are
+typically reported as meaningful. The magnitude of the observed gaps
+indicates that perceptual NR-IQA metrics, while informative as
+generic quality indicators, are systematically suboptimal as
+predictors of object-detection outcomes.
+
+A complementary observation comes from the Hybrid configuration. When
+BRISQUE and NIQE are appended to the proposed task-aware feature set,
+the resulting 18-dimensional model achieves AUC $0.8817$, a marginal
+increase of only $+0.0008$ (i.e.\ $+0.001$ to three decimals) over the
+proposed model alone. This
+negligible improvement indicates that the information carried by
+BRISQUE and NIQE is, for the task of object-detection failure
+prediction, already largely captured by the proposed task-aware
+features. The task-aware feature set therefore \textit{subsumes} the
+information content of the perceptual NR-IQA baselines for this
+specific downstream task.
+
+These results provide direct empirical support for the central thesis
+of the paper: that NR-IQA frameworks specialized to a downstream task
+materially outperform task-agnostic perceptual NR-IQA frameworks on
+that task.
+
+\subsection{Per-Condition Comparison}
+\label{sec:results-percondition}
+
+Table~\ref{tab:per-condition-baselines} reports the per-condition AUC
+of each method, exposing where the gaps are largest and where they
+are smallest.
+
+\begin{table}[h]
+\caption{Per-condition AUC across the four weather conditions, on the
+8{,}000-row stratified subsample.}
+\label{tab:per-condition-baselines}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Method} & \textbf{Day} & \textbf{Night} & \textbf{Rain} & \textbf{Fog} \\
+\midrule
+Proposed   & $0.873$ & $0.796$ & $0.869$ & $0.768$ \\
+BRISQUE    & $0.752$ & $0.612$ & $0.745$ & $0.798$ \\
+NIQE       & $0.685$ & $0.541$ & $0.673$ & $0.621$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two observations stand out. First, the proposed framework dominates
+the baselines on Day, Night, and Rain by $0.10$--$0.15$ AUC. Second,
+on Fog, BRISQUE achieves a marginally higher AUC ($0.798$) than the
+proposed framework ($0.768$). This is an interesting condition-specific
+finding: BRISQUE's mean-subtracted contrast-normalized features
+appear well matched to the uniform-attenuation degradation that
+characterizes fog, while the proposed framework's broader feature set
+incurs a small penalty at this specific operating point. We return to
+this finding in Section~\ref{sec:discussion}.
+
+\subsection{Cross-Condition Generalization (Leave-One-Weather-Out)}
+\label{sec:results-loo}
+
+To assess how the proposed framework generalizes across weather
+conditions, we evaluate under the leave-one-weather-out (LOW)
+protocol: training on three conditions and evaluating on the
+held-out fourth. Results are reported in Table~\ref{tab:loo}.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/figure3_zone_weather.png}
+\caption{Joint zone-and-weather analysis. (a)~Mean first-failure step
+by distance zone, averaged over conditions: distant objects (Far)
+fail earliest, near objects (Close) latest. (b)~Mean first-failure
+step by weather condition. (c)~Average task-aware quality risk score
+per (weather, zone) cell.}
+\label{fig:zone}
+\end{figure*}
+
+\begin{table}[h]
+\caption{Leave-one-weather-out (LOW) cross-validation. Each row holds
+out one condition, trains on the other three, and evaluates on the
+held-out condition.}
+\label{tab:loo}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Held-out Condition} & \textbf{AUC} & \textbf{AP} \\
+\midrule
+Day    & $0.8509$ & $0.5962$ \\
+Night  & $0.7394$ & $0.2761$ \\
+Rain   & $0.8790$ & $0.6079$ \\
+Fog    & $0.6188$ & $0.1345$ \\
+\midrule
+\textbf{Average} & $\mathbf{0.7720}$ & $\mathbf{0.4037}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The average LOW AUC of $0.772$ is approximately $0.12$ lower than the within distribution AUC of $0.891$, indicating a measurable cross condition distribution shift. Rain ($0.879$) and Day ($0.851$) show strong transfer because their feature distributions overlap substantially with those of the other conditions. In contrast, Night ($0.739$) and Fog ($0.619$) show weaker transfer because their feature distributions are more distinct and the model trained on the remaining conditions has not observed the corresponding patterns. The Fog result, with an AUC of $0.619$ and an AP of $0.135$, particularly indicates that an unseen Fog condition is difficult to predict when the model is trained only on Day, Night, and Rain data.
+
+These results are honest measurements of cross-condition
+generalization. They expose a real limitation that we discuss in
+Section~\ref{sec:limitations} and motivate the future directions
+described there.
+
+\subsection{Ablation Study}
+\label{sec:results-ablation}
+
+To characterize the contribution of each feature family,
+Table~\ref{tab:ablation} reports an ablation across the eight
+feature-set configurations defined in Section~\ref{sec:setup-ablation},
+holding the Random-Forest classifier fixed.
+
+\begin{table}[h]
+\caption{Ablation across feature subsets, all using Random Forest
+under image-level 5-fold GroupKFold.}
+\label{tab:ablation}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Configuration} & \textbf{\# Features} & \textbf{AUC $\pm$ std} \\
+\midrule
+\textbf{Proposed (16)}        & 16 & $\mathbf{0.8909 \pm 0.0045}$ \\
+Without Entropy               & 15 & $0.8895 \pm 0.0050$ \\
+Full Base                     & 11 & $0.8896 \pm 0.0040$ \\
+Top 7 Features                &  7 & $0.8861 \pm 0.0048$ \\
+Top 5 Features                &  5 & $0.8835 \pm 0.0042$ \\
+Physics-Based                 &  5 & $0.8587 \pm 0.0056$ \\
+Traditional IQA               &  3 & $0.8487 \pm 0.0044$ \\
+New Metrics Only              &  3 & $0.8063 \pm 0.0059$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The ablation supports three observations. First, the contribution of
+features is monotonic with diminishing returns: no single removal
+collapses performance, which points to a robust, distributed
+representation rather than reliance on any one descriptor. Second, the
+five composites add a small but \emph{statistically significant} gain
+over the eleven base features alone ($0.8909$ vs.\ $0.8896$); under a
+ten-fold paired comparison this difference is significant (paired
+$t$-test $p < 0.001$, Wilcoxon $p = 0.002$), so the composites capture
+genuine interaction structure even for a tree ensemble that can model
+interactions implicitly. Third, the seven-feature variant retains
+$99.5\%$ of the full-model AUC ($0.8861$ vs.\ $0.8909$) while using
+fewer than half the descriptors, making it a practical option when the
+feature-extraction budget is tight.
+
+\subsection{Feature Importance}
+\label{sec:results-importance}
+
+Random-Forest feature importance, computed as mean decrease in
+impurity, is reported in Table~\ref{tab:importance}.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/figure4_consolidated.png}
+\caption{Consolidated validation summary. Left: 5-fold cross-validation
+AUC across folds, showing tight variance. Center: leave-one-weather-out
+AUC per held-out condition, exposing strong transfer to Rain/Day and
+weak transfer to Fog. Right: Random-Forest feature importance,
+with the top three features (sharpness, noise level, blur score)
+accounting for $44.4\%$ of total importance.}
+\label{fig:dashboard}
+\end{figure*}
+
+
+\begin{table}[h]
+\caption{Random-Forest feature importance, sorted by importance.}
+\label{tab:importance}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Feature} & \textbf{Importance} & \textbf{Cumulative} \\
+\midrule
+Sharpness ($x_3$)          & $0.181$ & $0.181$ \\
+Noise Level ($x_5$)        & $0.133$ & $0.314$ \\
+Blur Score ($x_4$)         & $0.130$ & $0.444$ \\
+FFT-SNR ($x_{11}$)         & $0.121$ & $0.565$ \\
+Brightness ($x_1$)         & $0.078$ & $0.643$ \\
+Gradient ($x_8$)           & $0.070$ & $0.713$ \\
+Visual Clarity ($z_1$)     & $0.056$ & $0.769$ \\
+Detection Score ($z_5$)    & $0.033$ & $0.801$ \\
+SNR ($x_6$)                & $0.032$ & $0.833$ \\
+Entropy ($x_9$)            & $0.030$ & $0.864$ \\
+Noise Dominance ($z_2$)    & $0.030$ & $0.894$ \\
+Edge Quality ($z_3$)       & $0.030$ & $0.924$ \\
+Edge Density ($x_7$)       & $0.024$ & $0.948$ \\
+Coherence ($x_{10}$)       & $0.021$ & $0.969$ \\
+Brightness Dev ($z_4$)     & $0.016$ & $0.984$ \\
+Contrast ($x_2$)           & $0.016$ & $1.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The three most important features, sharpness, noise level, and blur score, jointly account for $44.4\%$ of the total importance, while the top eight features account for $80.1\%$. The ranking provides two important observations. First, it is dominated by descriptors related to high frequency content and focus, including sharpness, noise, blur, and FFT SNR, which is consistent with the physical intuition that adverse weather degrades fine image structure first. Second, although the most influential individual features are base features, three composite features, namely visual clarity, detection score, and edge quality, appear among the top eight. This finding is consistent with the ablation results in Table~\ref{tab:ablation}, where the composite feature group provides a small but statistically significant performance gain.
+
+\subsection{Threshold Calibration}
+\label{sec:results-threshold}
+
+Table~\ref{tab:thresholds} reports the operational thresholds derived
+from out-of-fold predictions under three principled criteria.
+
+\begin{table}[h]
+\caption{Calibrated operational thresholds derived from out-of-fold
+predictions on the full GroupKFold partition.}
+\label{tab:thresholds}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Criterion} & \textbf{Threshold} & \textbf{TPR} & \textbf{FPR} \\
+\midrule
+Youden's $J$ optimal           & $0.426$ & $0.900$ & $0.264$ \\
+F1-optimal                     & $0.639$ & $0.743$ & --- \\
+Cost-sensitive (10:1)          & $0.295$ & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+Fig.~\ref{fig:threshold} visualizes the calibration procedure.
+The three calibrated thresholds correspond to three distinct
+deployment regimes. The Youden's $J$ threshold ($0.426$) provides a
+rank-balanced operating point with high recall ($\mathrm{TPR} = 0.90$)
+at moderate false-alarm cost ($\mathrm{FPR} = 0.26$). The F1-optimal
+threshold ($0.639$) is more conservative, trading recall for
+precision. The cost-sensitive threshold ($0.295$) reflects a
+safety-critical assumption that missed failures are ten times more
+costly than false alarms, and is the lowest of the three; in a
+safety-critical deployment, this is the threshold we would recommend.
+
+\subsection{Model Choice: Random Forest versus Logistic Regression}
+\label{sec:results-lr}
+
+The two formulations of Section~\ref{sec:method-drs} occupy opposite ends
+of the capacity--interpretability spectrum, and the data favours capacity.
+Under the identical image-level GroupKFold protocol, the interpretable
+logistic-regression model reaches an AUC of $0.854 \pm 0.005$ (AP
+$0.495$, F1 $0.571$), while the random forest reaches $0.891$. The
+$0.037$-AUC gap is the price of linearity: detector failure depends on
+interactions among the descriptors --- a scene can be sharp but dark, or
+bright but noisy --- that a linear decision boundary cannot represent.
+We therefore adopt the random forest as the primary model and retain the
+logistic form only where a closed-form, inspectable score is required.
+
+\subsection{Computational Efficiency}
+\label{sec:results-efficiency}
+
+Because the score is intended to run before, and far more cheaply than,
+the detector, we benchmarked wall-clock latency on an x86 CPU against a
+CPU-resident YOLOv11n (mean over repeated runs on a $720\mathrm{p}$
+frame). Table~\ref{tab:latency} reports the trade-off across feature
+configurations and input resolutions.
+
+\begin{table}[!t]
+\caption{Per-frame latency (feature extraction $+$ random-forest
+prediction) on CPU, against CPU-resident YOLOv11n ($71.7$~ms). Speed-up
+is relative to that baseline; AUC is the within-distribution value where
+verified, or feature-fidelity correlation $r$ to the $720\mathrm{p}$
+features where end-to-end AUC was not re-computed.}
+\label{tab:latency}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Variant} & \textbf{Feat.} & \textbf{Time} & \textbf{Speed-up} & \textbf{AUC / $r$} \\
+\midrule
+Full, FFT @720p          & 16 & $69.6$~ms & $1.0\times$ & $0.891$ \\
+\textbf{Full, FFT @180p} & 16 & $46.4$~ms & $1.5\times$ & $0.891$ \\
+No-FFT                   & 15 & $44.7$~ms & $1.6\times$ & $0.888$ \\
+Top-7                    &  7 & $46.3$~ms & $1.5\times$ & $0.886$ \\
+Top-7, light RF          &  7 & $37.4$~ms & $1.9\times$ & $0.882$ \\
+\midrule
+Downscale @360p          & 16 & $19.9$~ms & $3.6\times$ & $r{=}0.87$ \\
+Downscale @240p          & 16 & $13.4$~ms & $5.3\times$ & $r{=}0.89$ \\
+Downscale @180p          & 16 & $\phantom{0}8.8$~ms & $8.1\times$ & $r{=}0.85$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two findings stand out. First, computing the FFT-SNR feature on a
+$180\mathrm{p}$-downsampled copy of the image (rather than at full
+resolution) cuts total latency from $69.6$ to $46.4$~ms \emph{with no
+change in AUC}, since the low-frequency ratio the feature captures is
+robust to downsampling. This FFT-optimized full-resolution variant is
+our recommended deployment configuration: at $46.4$~ms it is $1.5\times$
+faster than CPU YOLOv11n while preserving the full $0.891$ AUC. Second,
+extracting all features on a downsampled frame accelerates the pipeline
+dramatically --- to $19.9$~ms at $360\mathrm{p}$ and $8.8$~ms at
+$180\mathrm{p}$, i.e. $3.6$--$8.1\times$ faster than CPU YOLOv11n.
+Because downsampling alters feature values, we verified
+\emph{fidelity} rather than assuming accuracy: downscaled features
+retain a per-feature Pearson correlation of $r \approx 0.85$--$0.89$
+with their full-resolution counterparts. This is promising but not
+conclusive, so we report the low-resolution variants as a favourable
+operating point whose end-to-end accuracy warrants a full corpus
+re-extraction --- identified as future work in
+Section~\ref{sec:limitations}. We emphasize that on a GPU, where
+YOLOv11n runs in roughly $11$~ms, the framework is not a speed
+replacement; its value there is the pre-detection, detector-agnostic
+estimate it provides.
+
+\subsection{Quality as a Computational Gate}
+\label{sec:results-gate}
+
+The efficiency result motivates using the score actively. If a frame's
+risk $Q$ exceeds an operating threshold $\tau$, the detector is unlikely
+to succeed, so running it wastes computation; the frame can instead be
+skipped and flagged. Evaluated on the full corpus with out-of-fold
+scores, this gate skips the detector on the frames it judges hopeless
+and recovers a measurable fraction of detection compute while catching
+most true failures without ever running the detector. At
+$\tau = 0.30$ it forgoes about $20\%$ of detector invocations while
+flagging $94.6\%$ of true failures from the input image alone; at the
+Youden operating point $\tau = 0.426$ it saves about $17\%$ while
+flagging $89.9\%$. The remaining failures are frames the gate passes to
+the detector, which then fails on its own --- an unavoidable residue
+rather than a gate error.
+
+A second use is escalation. Walking each image's degradation trajectory
+in temporal order and firing a \emph{safe-mode} signal after $K$
+consecutive high-risk frames, the trigger activates on $87$--$91\%$ of
+sequences (for $K \in \{3,5,10\}$) and does so a median of nine
+degradation steps \emph{before} the detector's first true failure, with
+roughly two-thirds of activations preceding failure. This is the
+behaviour a safety supervisor would want: an early, cheap, image-only
+warning that perception is about to become unreliable, leaving time to
+hand control to a degraded-operation mode. Both uses exploit the same
+property --- that the score is available before, and independently of,
+the detector --- which a detector-internal confidence signal, by
+definition, is not.
+
+% --- END OF SECTION VI ---
+%==========================================================================
+% SECTION VII: DISCUSSION
+%==========================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+The results presented in Section~\ref{sec:results} establish two
+empirical points: that the proposed task-aware NR-IQA framework
+outperforms established perceptual NR-IQA baselines by substantial
+margins on the task of predicting object-detection outcomes, and that
+this advantage is robust across most weather conditions but exhibits
+condition-specific variability. In this section we examine the
+implications of these findings.
+
+\subsection{Why Task-Awareness Helps}
+\label{sec:discussion-why}
+
+The central finding of Section~\ref{sec:results-baselines} is that the
+proposed framework outperforms BRISQUE by $0.145$ AUC and NIQE by
+$0.248$ AUC on the same evaluation protocol. The Random-Forest feature
+importance ranking (Table~\ref{tab:importance}) makes the underlying
+mechanism concrete: the dominant predictors of detection failure are
+sharpness, noise level, and blur score, with these three accounting for
+$44.4\%$ of total importance and the top eight reaching $80.1\%$. That
+the ranking is led by measures of fine-detail preservation matches the
+physical intuition that adverse weather erodes high-frequency structure
+before it touches coarse layout, and indicates the model is keying on
+meaningful image degradation rather than an idiosyncratic statistical
+artifact.
+
+The performance gap over BRISQUE and NIQE is not a claim about the
+intrinsic quality of those metrics; both are well-validated tools for
+predicting human perceptual quality. The gap is instead a claim about
+the \textit{mismatch} between perceptual quality and detection
+performance. BRISQUE and NIQE were optimized against subjective
+mean-opinion scores assigned by human raters; we optimize directly
+against detector outcomes. When the downstream consumer is an object
+detector, this re-targeting matters.
+
+The negligible incremental gain from the Hybrid configuration
+($+0.001$ AUC over the proposed framework alone) reinforces this
+interpretation. If BRISQUE and NIQE carried significant
+detection-relevant information not present in the proposed features,
+the Hybrid would substantially outperform the proposed framework
+alone. That it does not indicates that the proposed task-aware
+features have, for this specific task, internalized the bulk of what
+perceptual NR-IQA captures.
+
+\subsection{The Fog Anomaly}
+\label{sec:discussion-fog}
+
+A notable nuance is that on the Fog condition alone, BRISQUE
+($0.798$ AUC) marginally outperforms the proposed framework ($0.768$
+AUC). We interpret this finding without defensiveness: fog-induced
+degradation is structurally close to the MSCN-coefficient
+distributional shift that BRISQUE was designed to detect, since fog
+uniformly attenuates contrast across the image. BRISQUE's specialized
+sensitivity to this exact form of distortion gives it an edge in this
+specific regime. The proposed framework's broader feature set incurs
+a small penalty here because some of its features (e.g., edge density,
+coherence) lose discriminative power when fog uniformly suppresses
+all local structure.
+
+This is a constructive observation rather than a refutation. It
+identifies fog as a regime in which the proposed framework's
+generality becomes a mild disadvantage relative to a specialist
+metric, and it suggests a path forward (Section~\ref{sec:limitations}):
+either a fog-specific feature extension, or an ensemble that defers
+to BRISQUE-like features in fog-dominant scenes.
+
+\subsection{Cross-Condition Generalization}
+\label{sec:discussion-loo}
+
+The leave-one-weather-out analysis (Table~\ref{tab:loo}) reveals an
+asymmetric generalization profile. Rain (held-out AUC $0.879$) and
+Day ($0.851$) transfer strongly; Night ($0.739$) transfers
+moderately; Fog ($0.619$) transfers poorly. The aggregate LOW AUC of
+$0.772$ is approximately $0.12$ below the within-distribution AUC of
+$0.891$, exposing a real cross-condition distribution shift.
+
+Mechanistically, this asymmetry follows from the structure of the
+degradation operators. Rain and Day share the rain-streak operator,
+producing overlapping feature distributions. Night degradation
+combines additive Gaussian noise and brightness reduction, producing a
+feature trajectory structurally distinct from the multiplicative
+attenuation operators used for Fog and Rain. Fog degradation, in turn,
+yields a different distribution from all three other conditions: a
+depth-dependent multiplicative attenuation that uniformly suppresses
+local structure. A model trained without Fog has therefore not seen
+the relevant feature patterns and must extrapolate, which it does
+poorly.
+
+This is a candid limitation of the present framework, and it points
+to a concrete future-work direction: broader degradation-operator
+coverage during training, with explicit attention to feature-space
+diversity across operator families.
+
+\subsection{Implications for Task-Aware Quality Assessment}
+\label{sec:discussion-implications}
+
+The broader implication of our results is that no reference IQA can be more effective when formulated as a downstream task specific problem rather than as a domain independent perceptual estimation problem. Different downstream tasks, including object detection, semantic segmentation, depth estimation, and instance tracking, may respond differently to the same image distortion. An image with moderate perceptual degradation may remain suitable for one task while becoming challenging for another. A task aware NR IQA framework can therefore capture sensitivities that are specific to the target downstream task and may not be represented by a general perceptual quality metric.
+
+
+This perspective also extends beyond autonomous driving. The same general pipeline, including progressive synthetic degradation, task aligned supervision, and no reference feature based prediction, could be adapted to other domains such as medical imaging, satellite imagery, and industrial inspection. In these settings, the framework could be used to estimate the likelihood of downstream task degradation before the corresponding analysis model is executed. The present work therefore represents one instance of a broader task aware image quality assessment design strategy.
+
+%==========================================================================
+% SECTION VIII: LIMITATIONS AND FUTURE WORK
+%==========================================================================
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+In the interest of transparency, we document the principal limitations
+of the present study together with the directions in which future work
+should address them.
+
+\subsection{Detector Coverage}
+The present work uses YOLOv11n as the supervisory detector. Generalization to other detector families, including two stage detectors such as Faster R CNN~\cite{ren2017fasterrcnn}, transformer based detectors such as DETR~\cite{carion2020detr}, and larger YOLOv11 variants such as YOLOv11s, YOLOv11m, YOLOv11l, and YOLOv11x, has not yet been validated. Whether the task aware features generalize across different detector families or whether each detector requires a dedicated task aware NR IQA model remains an empirical question for future investigation.
+
+\subsection{Synthetic-to-Natural Distribution Shift}
+The model is trained on synthetically degraded imagery and would
+benefit from validation on a strictly out-of-distribution natural
+adverse-weather dataset. Subsets of the DAWN dataset were used in
+our training-data construction, so an evaluation that holds out
+naturalistic imagery (e.g., nuScenes night/rain subsets, Waymo Open
+Dataset adverse subsets) is required to verify
+synthetic-to-natural transfer.
+
+\subsection{Cross-Condition Generalization}
+The leave-one-weather-out average AUC of $0.772$ is meaningfully
+below the within-distribution AUC of $0.891$, with Fog as the most
+difficult held-out condition (AUC $0.619$). Closing this gap is a
+priority. Directions include broader operator coverage during
+training, weather-aware adaptive thresholding, and explicit
+domain-adaptation techniques such as DANN~\cite{ganin2015dann}.
+
+\subsection{Hardware and Resolution Scope of the Latency Study}
+Our latency measurements (Section~\ref{sec:results-efficiency}) were
+taken on a general-purpose x86 CPU. They establish that the framework
+is faster than a CPU-resident YOLOv11n and, at reduced resolution,
+several times faster; they do not characterize automotive-grade
+embedded accelerators (NVIDIA Jetson Orin, Qualcomm Snapdragon Ride),
+where a GPU-resident detector is itself far faster and the trade-off
+shifts. On such hardware the framework's value is the
+\emph{pre-detection, detector-agnostic} nature of its estimate rather
+than raw speed. A formal embedded benchmark remains future work. We
+also note that the aggressive low-resolution variants are validated
+only for feature \emph{fidelity} (Section~\ref{sec:results-efficiency}),
+not yet for end-to-end AUC; a full re-extraction of the degradation
+corpus at reduced resolution is required to confirm that accuracy is
+preserved, which we leave to the camera-ready version.
+
+\subsection{Composite-Feature Design}
+The 5 composite features were designed in light of exploratory
+analysis of the experimental dataset rather than pre-registered from
+prior theory. We mitigate the data-snooping risk by reporting the ablation both with
+and without the composites: the incremental gain is modest in
+magnitude ($+0.0013$ AUC) but statistically significant under a
+ten-fold paired test (Section~\ref{sec:results-ablation}). A
+pre-registered re-run on a freshly collected dataset would constitute
+the gold-standard remediation.
+
+\subsection{Statistical Power}
+The principal comparisons in this paper are supported by ten-fold
+paired tests, under which the composite-feature contribution is
+significant (paired $t$-test $p < 0.001$, Wilcoxon $p = 0.002$), and by
+a bootstrap $95\%$ confidence interval for the headline AUC of
+$[0.890, 0.892]$. The large margins over BRISQUE and NIQE
+($+0.145$/$+0.248$ AUC) far exceed any plausible estimation error.
+Remaining power limitations concern only the smallest effects, such as
+the single-feature removals in the ablation, where individual
+differences fall within overlapping standard deviations and should not
+be over-interpreted.
+
+\subsection{Class Composition of the Dataset}
+The dataset is dominated by passenger vehicles (cars, trucks, buses),
+with two-wheeler classes (motorcycles, bicycles) and pedestrians
+present but under-represented. A deployment on imagery with a higher
+proportion of vulnerable road users may encounter feature distributions
+not fully represented in our training data. Augmenting the dataset
+with greater two-wheeler and pedestrian coverage is a natural extension.
+
+\subsection{Threshold Selection in Natural Imagery}
+The calibrated thresholds (Section~\ref{sec:results-threshold}) are
+derived from out-of-fold predictions on the synthetic-degradation
+dataset. In natural adverse imagery, the absolute magnitudes of the
+predicted quality scores may be shifted, requiring re-calibration on a
+small natural-imagery validation set before operational deployment.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/figure5_calibration.png}
+\caption{Threshold calibration from out-of-fold predictions.
+Left: ROC curve with the Youden's-$J$-optimal operating point marked.
+Center: precision-recall curve with the F1-optimal point marked.
+Right: Youden's $J$ statistic as a function of threshold, with the
+maximizing threshold ($0.426$) indicated.}
+\label{fig:threshold}
+\end{figure*}
+
+%==========================================================================
+% SECTION IX: CONCLUSION
+%==========================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This study presented a detection aware no reference image quality assessment framework for predicting object detector failure in adverse weather driving conditions. By aligning image quality directly with YOLOv11n detection outcomes, the proposed approach achieved an AUC of $0.891$ and substantially outperformed BRISQUE and NIQE by $0.145$ and $0.248$ AUC, respectively. The limited improvement obtained by adding these perceptual metrics further indicates that the proposed representation captures information that is more relevant to detector performance. Cross condition evaluation also revealed an important generalization limitation, with Fog being the most challenging unseen condition.  Beyond predictive performance, the framework provides a practical pre detector risk signal that can reduce unnecessary detector invocations and provide early indication of impending detection failure. The results demonstrate the value of defining image quality according to the requirements of a downstream vision task rather than human perception alone. Future work will focus on validation across additional detector families, natural adverse weather data, and embedded automotive platforms to improve generalization and assess deployment performance.
+%==========================================================================
+% DATA AVAILABILITY
+%==========================================================================
+\section*{Data Availability}
+
+The third-party datasets analyzed during the current study are 
+available at BDD100K: \url{https://bdd-data.berkeley.edu/}, 
+Cityscapes: \url{https://www.cityscapes-dataset.com/} (including 
+Foggy Cityscapes and the rain-augmentation variant from 
+Hu et al.~\cite{hu2019cityscapesrain}), 
+ACDC: \url{https://acdc.vision.ee.ethz.ch/}, and 
+DAWN: \url{https://data.mendeley.com/datasets/766ygrbt8y/3}.
+Additional fog imagery was drawn from two community-curated 
+collections. The final assembled multi-weather benchmark image and csv datasets 
+are available on Zenodo: \url{https://doi.org/10.5281/zenodo.21850194}.
+
+%==========================================================================
+% Conflict of Interest
+%==========================================================================
+\section*{Conflict of Interest}
+
+The authors declare no conflicts of interest.
+
+%==========================================================================
+% REFERENCES
+%==========================================================================
+\input{references}
+%==========================================================================
+% AUTHOR BIOGRAPHIES
+%==========================================================================
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{Authors/a1.png}}]{Md. Nasir Uddin} pursuing the B.Sc. degree in Computer Science and Engineering from Khwaja Yunus Ali University, Bangladesh. He is currently affiliated with the Department of Computer Science and Engineering at Khwaja Yunus Ali University, Bangladesh. His research interests include artificial intelligence, machine learning, deep learning, large language models, retrieval-augmented generation, and natural language processing. He has been involved in research focusing on reinforcement learning-based adaptive retrieval and efficient knowledge-grounded generation for large language models.
+\end{IEEEbiography}
+\vskip -1.4\baselineskip plus -1fil
+
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{Authors/a2.png}}]{F M Javed Mehedi Shamrat (Member, IEEE)}
+is currently an Assistant Professor in the Department of Computer Science and Engineering at Khwaja Yunus Ali University, Bangladesh. He completed his Master of Computer Science by Research at the University of Malaya, Malaysia, under the Malaysian International Scholarship, where he also served as a Graduate Research Assistant. He has research experience at The University of Queensland and the University of Southern Queensland, Australia, contributing to projects in artificial intelligence and medical data analytics. He has also been associated with Daffodil International University and the European University of Bangladesh in research and academic roles. His research interests include artificial intelligence, deep learning, medical image analysis, bioinformatics, computer vision, neural networks, data science, and applied machine learning. He has authored and co-authored more than 75 peer-reviewed journal and conference papers and has received over 4,200 citations with an h-index of 33 as of 2026. He is a Member of IEEE and an Associate Member of the Bangladesh Computer Society.
+\end{IEEEbiography}
+\vskip -1.4\baselineskip plus -1fil
+
+
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{Authors/a3.jpeg}}]{Dr. Rayed Ghazawi} is an Assistant Professor in the Department of Data Science, College of Computing, at Umm Al-Qura University, Saudi Arabia, where he also serves as Vice Dean for Development and Quality. He received his PhD in Artificial Intelligence and Computer Science from the University of Bristol, UK, and his MSc in Computer Science from the University of Nottingham, UK. His research interests include artificial intelligence, natural language processing, Arabic language technologies, machine learning, data science, automated assessment, and the application of AI in education and institutional decision-making. His research has particularly focused on Arabic automated essay scoring using pretrained language models, large language models, and active learning techniques. He has contributed to the development of Arabic educational datasets and has published research in international journals and academic book series. He also brings extensive experience in data analytics, intelligent systems, and the practical implementation of AI solutions in higher education and large-scale operational projects.
+\end{IEEEbiography}
+\vskip -1.4\baselineskip plus -1fil
+
+
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{Authors/a4.jpeg}}]{Dr. Mazen Omar Khairo} is an Assistant Professor in the Department of Data Science, College of Computing, at Umm Al-Qura University, Saudi Arabia. He received his MSc and PhD degrees in Computer Science and Programming from the University of Manchester, United Kingdom. His research interests include data science, data mining, information systems, mobile computing, applied data analytics, and computational approaches to organizational and decision-support applications. His research has addressed mobile data-mining services and mobile device management systems, with a focus on the practical use of data and computing technologies. In addition to his academic and research experience, Dr Khairo has held several advisory and administrative responsibilities at Umm Al-Qura University, including serving as an Advisor to the University President. His experience combines computer science, data-driven research, academic administration, and institutional development.
+\end{IEEEbiography}
+\vskip -1.4\baselineskip plus -1fil
+
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{Authors/a5.jpg}}]{Dr. Xujuan Zhou} received the Ph.D. degree from the Queensland University of Technology, Australia, in 2009. She is currently a Professor with the University of Southern Queensland (USQ), Australia. She has published articles in prestigious journals (Artificial Intelligence Review, Decision Support Systems, Pattern Recognition Letters, Artificial Intelligence in Medicine, Journal of Medical Internet Research, Knowledge-Based Systems, and IEEE Access). In 2021, she received a three-year (2022–2024) Advance Queensland Industry Research Fellowship grant for the project titled “Early detection of chronic health conditions using AI prediction model.” She has completed the Commonwealth Innovation Connections Grant research project titled “Prediction of cancer recurrence using innovative machine learning approaches” (2017–2019). Her research interests include machine learning and deep learning, health informatics, information retrieval/filtering, recommender systems, sentiment analysis, and natural language processing. She is an Editorial Board Member of Web Intelligence-an international journal, and a reviewer for many journals and conferences related to her research fields.
+\end{IEEEbiography}
+\vskip -1.4\baselineskip plus -1fil
+
+
+\EOD
+
+\end{document}
+

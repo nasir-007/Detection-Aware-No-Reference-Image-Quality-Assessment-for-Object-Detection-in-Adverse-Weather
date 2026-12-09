@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.pt
+data/raw/
+results/large/
+paper/latex/*.aux
+paper/latex/*.log
+paper/latex/*.out
+paper/private/
+~$*
