@@ -34,11 +34,15 @@ sources:
     root: /kaggle/input/datasets/yessicatuteja/foggy-cityscapes-image-dataset/Foggy_Cityscapes/Dense_Fog
 
   # 4) ACDC (RGB-Anon) - Night and Fog subsets.
-  #    *_ref folders hold clear-weather reference frames and are excluded.
+  #    Night: all splits incl. *_ref, as in the original selection run; every image must
+  #    also be classified Night by the brightness rule (verify_daynight), which rejects
+  #    clear-day reference frames. Anonymized-vs-reference near-duplicates are removed
+  #    by the Stage-2 perceptual hash.
   - name: ACDC
     condition: Night
     root: /kaggle/input/datasets/njayadithya/rgb-anon-trainvaltest/rgb_anon/night
-    exclude: [_ref]
+    verify_daynight: true
+  #    Fog: *_ref folders are clear-weather frames and are excluded (original run used fog/test only).
   - name: ACDC
     condition: Fog
     root: /kaggle/input/datasets/njayadithya/rgb-anon-trainvaltest/rgb_anon/fog

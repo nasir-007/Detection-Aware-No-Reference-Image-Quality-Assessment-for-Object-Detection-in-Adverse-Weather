@@ -4,7 +4,13 @@
 python -m src.dataset.build --config configs/dataset_sources.yaml   # build
 python -m src.dataset.stats outputs/benchmark                       # recompute tables
 python -m src.dataset.audit_daynight audit.csv                      # Day/Night rule vs manual labels
+python -m src.dataset.provenance --benchmark /path/Master_Dataset   # validate the released benchmark
 ```
+
+`provenance.py` validates the released 1,980-image benchmark against the paper. It matches each
+image to its source image by perceptual hash and writes `attribution.csv`. It then checks that
+each condition draws only from the sources listed in Section III-B, and it lists cross-condition
+and within-cell near-duplicates in `near_duplicates.csv`.
 
 The released 1,980-image benchmark is archived on Zenodo
 (https://doi.org/10.5281/zenodo.21850194). Use that archive to reproduce the
@@ -44,7 +50,7 @@ write images, YOLO pseudo-labels, manifest.csv, dedup_log.csv
 
 ## Implementation choices not fixed by the paper
 - Deduplication is global across all four conditions, so one image cannot appear in two conditions.
-- ACDC `*_ref` folders (clear-weather reference frames) are excluded in the config.
+- ACDC Night uses all splits including `*_ref`, as in the original run. Each image must also be classified Night by the brightness rule (`verify_daynight`), which rejects clear-day reference frames. ACDC Fog excludes `*_ref`.
 - Files are processed in sorted order; no random shuffling.
 - Output JPEG quality is 95 (taken from the original notebooks).
 - The second auxiliary fog collection is not identified (`root: null` in the config).

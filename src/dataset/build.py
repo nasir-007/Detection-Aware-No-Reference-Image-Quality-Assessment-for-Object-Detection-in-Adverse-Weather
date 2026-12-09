@@ -71,6 +71,9 @@ def stage1(sources, detector):
                 stats["quality_fail"] += 1
                 continue
             cond = classify_day_night(img) if src.condition == AUTO_DAYNIGHT else src.condition
+            if src.verify_daynight and classify_day_night(img) != cond:
+                stats["daynight_mismatch"] += 1
+                continue
             zone, sc, dets = resolve_cell(detector(img, CONF_PASS1))
             if zone is None:
                 rejected_pass1.append((path, src.name, cond))

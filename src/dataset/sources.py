@@ -17,6 +17,7 @@ class Source:
     condition: str
     root: str | None
     exclude: list[str] = field(default_factory=list)
+    verify_daynight: bool = False   # Day/Night source: drop images the brightness rule disagrees with
 
     def __post_init__(self):
         if self.condition not in (*CONDITIONS, AUTO_DAYNIGHT):
@@ -26,7 +27,8 @@ class Source:
 def load_config(path: str) -> tuple[list[Source], str]:
     with open(path) as f:
         cfg = yaml.safe_load(f)
-    sources = [Source(s["name"], s["condition"], s.get("root"), s.get("exclude") or [])
+    sources = [Source(s["name"], s["condition"], s.get("root"), s.get("exclude") or [],
+                      bool(s.get("verify_daynight", False)))
                for s in cfg["sources"]]
     return sources, cfg.get("output_dir", "outputs/benchmark")
 
