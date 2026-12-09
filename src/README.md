@@ -3,8 +3,8 @@
 | Module | Paper |
 |---|---|
 | `dataset/` | §III — benchmark construction; see `dataset/README.md` |
-| `features/` | §IV-A — 11 base NR features (statistical, structural, spectral); §IV-B — 5 composite features |
-| `degradation/` | §IV-C — condition-specific progressive degradation (Δ = 0.01, D_max = 3,000); §IV-D — detection-outcome label |
+| `features/` | §IV-A/B — 11 base + 5 composite features; see `features/README.md` |
+| `degradation/` | §IV-C/D — degradation, YOLOv11n labels; see `degradation/README.md` |
 | `models/` | §IV-E — Random Forest risk model (Logistic Regression comparison, §VI); §V-C hyperparameters; §V-D pre-processing |
 | `baselines/` | §V-F — BRISQUE and NIQE via `pyiqa` |
 | `evaluation/` | §V-E — five-seed image-level GroupKFold, leave-one-weather-out; §V-G metrics; §V-H threshold calibration |
