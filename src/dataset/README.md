@@ -25,7 +25,7 @@ experiments; this code documents and re-implements the selection procedure.
 | Multi-zone images | best-scoring detection fixes the single cell | `selection.resolve_cell` |
 | §III-D Stage 2 | MD5, then 16×16 mean-threshold 256-bit hash, Hamming ≤ 8 | `dedup.py` |
 | Per-cell target | top 125 | `TARGET_PER_CELL` |
-| §III-H naming | `{Condition}_{Zone}_{Index:03d}.jpg` | `build.stage2` |
+| §III-G naming | `{Condition}_{Zone}_{Index:03d}.jpg` | `build.stage2` |
 
 ## Pipeline
 ```

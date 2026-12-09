@@ -22,11 +22,13 @@ sources:
   - name: Cityscapes-Rain
     condition: Rain
     root: /kaggle/input/datasets/minhducnguyen9705/rain-cityscapes/leftImg8bit_rain
+    exclude: [/test]   # paper: eleven cities across train and validation splits
 
   # 3) Foggy Cityscapes - Fog (six city subsets + community dense-fog release)
   - name: Foggy-Cityscapes
     condition: Fog
-    root: /kaggle/input/datasets/minhducnguyen9705/foggy-cityscapes/leftImg8bit_foggy
+    root: /kaggle/input/datasets/minhducnguyen9705/foggy-cityscapes/leftImg8bit_foggy/test
+    # paper: six city subsets (berlin, bielefeld, bonn, leverkusen, mainz, munich)
   - name: Foggy-Cityscapes
     condition: Fog
     root: /kaggle/input/datasets/yessicatuteja/foggy-cityscapes-image-dataset/Foggy_Cityscapes/Dense_Fog
